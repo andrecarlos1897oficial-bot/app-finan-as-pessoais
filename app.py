@@ -314,10 +314,10 @@ def create_app(config_teste=None):
             "default-src 'self'; script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
-            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+            "base-uri 'none'; form-action 'self'; "
+            "frame-ancestors 'self' http://127.0.0.1:* http://localhost:* https://*.vercel.app"
         )
         resposta.headers["X-Content-Type-Options"] = "nosniff"
-        resposta.headers["X-Frame-Options"] = "DENY"
         resposta.headers["Referrer-Policy"] = "no-referrer"
         resposta.headers["Permissions-Policy"] = (
             "geolocation=(), microphone=(), camera=(), payment=()"
