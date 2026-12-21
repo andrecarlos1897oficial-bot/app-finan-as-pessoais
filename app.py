@@ -256,7 +256,10 @@ def carregar_ou_criar_secret_key(caminho_fallback):
 def create_app(config_teste=None):
     app = Flask(__name__)
 
-    instancia = os.path.join(os.path.dirname(os.path.abspath(__file__)), "instance")
+    if os.environ.get("VERCEL"):
+        instancia = "/tmp/instance"
+    else:
+        instancia = os.path.join(os.path.dirname(os.path.abspath(__file__)), "instance")
     os.makedirs(instancia, exist_ok=True)
 
     app.config.update(
