@@ -2,6 +2,8 @@
 {% block titulo %}{{ 'Editar orçamento' if acao else 'Novo orçamento' }} · {{ app_nome }}{% endblock %}
 {% from "_reference_components.html" import form_header, campo_valor, grade_categorias %}
 
+{% block classe_corpo %}tela-vidro{% endblock %}
+
 {% block conteudo %}
 {% set valores = valores if valores is defined else request.form %}
 <form class="cartao formulario cor-orcamentos" method="post" action="{{ acao or url_for('novo_orcamento') }}">

@@ -27,6 +27,8 @@ import db as banco
 import db_firebase
 import demo
 from cotacoes import montar_carteira
+from metas import mensal_para, montar_metas
+from orcamento import calcular, categoria_do_orcamento, montar_orcamentos
 from categorias import (
     CATEGORIAS_DESPESA, CATEGORIAS_INVESTIMENTO, CATEGORIAS_ORCAMENTO,
     CATEGORIAS_RECEITA, MODULOS, TIPOS_META,
@@ -177,6 +179,8 @@ ROTAS_DO_TESTE = (
     "dashboard", "relatorios", "extratos", "adicionar", "nova_receita", "nova_despesa",
     "novo_investimento", "nova_meta", "novo_orcamento", "configuracoes",
     "alternar_tema", "logout", "editar", "excluir",
+    "definir_limite", "remover_limite",
+    "guardar_na_meta", "concluir_meta",
 )
 
 
@@ -399,6 +403,8 @@ def valores_do_formulario(modulo, registro):
     valores = dict(registro)
     campo = modulo["campo_valor"]
     valores[campo] = formatar_decimal(valores[campo])
+    if valores.get("mensal"):
+        valores["mensal"] = formatar_decimal(valores["mensal"])
     if "quantidade" in valores:
         valores["quantidade"] = valores["quantidade"] or ""
     return valores
@@ -478,6 +484,8 @@ def montar_resumo(filtro):
 
 # Filtros usados nos arquivos HTML: {{ valor|brl }} e {{ instante|hora }}
 app.add_template_filter(formatar_brl, "brl")
+app.add_template_filter(formatar_decimal, "decimal")
+app.add_template_filter(lambda texto: formatar_data(texto)[:5], "data_curta")  # só dia/mês
 
 
 @app.template_filter("hora")
@@ -569,8 +577,28 @@ def extratos(tipo):
     if modulo["id"] == "investimentos" and app.config["COTACOES"]:
         carteira = montar_carteira(banco.listar("investimentos"))
 
+    # O orçamento é sempre do mês: compara limites, despesas e receitas
+    painel = None
+    if modulo["id"] == "orcamentos":
+        mes = agora().strftime("%Y-%m")
+        periodo, texto_periodo = "mensal", agora().strftime("%m/%Y")
+        linhas = banco.listar("orcamentos")  # a lista para editar mostra todos
+        painel = montar_orcamentos(
+            banco.listar("orcamentos", mes), banco.listar("despesas", mes),
+            banco.listar("receitas", mes), CATEGORIAS_ORCAMENTO)
+
+    # Metas: mostra todas, com tudo o que já foi guardado em cada uma
+    painel_metas = None
+    if modulo["id"] == "metas":
+        periodo = "todos"
+        linhas = banco.listar("metas")
+        painel_metas = montar_metas(linhas, banco.listar("aportes"), agora().date())
+
     return render_template(
         "extrato_base.html", tela="extrato",
+        painel_metas=painel_metas,
+        painel=painel,
+        categorias_de_orcamento=CATEGORIAS_ORCAMENTO,
         periodo=periodo, texto_periodo=texto_periodo,
         modulo=modulo,
         carteira=carteira,
@@ -618,12 +646,47 @@ def ler_investimento():
     }
 
 
+def ler_mensal(valor_total):
+    """O plano é opcional: valor por mês, ou em quantos meses chegar lá."""
+    meses = request.form.get("meses", "").strip()
+    if meses:
+        if not re.fullmatch(r"[1-9][0-9]{0,2}", meses):
+            raise ErroValidacao("Informe a quantidade de meses, de 1 a 999.")
+        return str(mensal_para(valor_total, int(meses)))
+    texto = request.form.get("mensal", "").strip()
+    return str(parse_valor(texto)) if texto else ""
+
+
 def ler_meta():
-    return {
+    dados = {
         "nome": limpar_texto(request.form.get("nome"), "o nome da meta"),
         "valor_total": str(parse_valor(request.form.get("valor_total"))),
         "tipo": escolher_categoria(request.form.get("tipo"), TIPOS_META, "um tipo"),
     }
+    # Só o formulário de criação tem o plano. Ao editar, o que está salvo fica.
+    if "mensal" in request.form or "meses" in request.form:
+        dados["mensal"] = ler_mensal(parse_valor(request.form.get("valor_total")))
+    return dados
+
+
+def avisar_orcamento(categoria_da_despesa):
+    """Depois de uma despesa, avisa se o limite do mês está perto ou estourou."""
+    categoria = categoria_do_orcamento(categoria_da_despesa)
+    mes = agora().strftime("%Y-%m")
+    limite = sum(
+        (Decimal(l["valor"]) for l in banco.listar("orcamentos", mes)
+         if l["categoria"] == categoria), Decimal("0"))
+    if not limite:
+        return
+
+    gasto = sum(
+        (Decimal(l["valor"]) for l in banco.listar("despesas", mes)
+         if categoria_do_orcamento(l["categoria"]) == categoria), Decimal("0"))
+    conta = calcular(limite, gasto)
+    if conta["situacao"] == "estourado":
+        flash(f"O orçamento de {categoria} estourou em {formatar_brl(conta['excesso'])}.", "erro")
+    elif conta["situacao"] == "atencao":
+        flash(f"Atenção: você já usou {conta['usado']}% do orçamento de {categoria}.", "erro")
 
 
 def ler_orcamento():
@@ -657,11 +720,17 @@ def nova_despesa():
             dados["criado_em"] = banco.agora_iso()
             banco.inserir("despesas", dados)
             flash(f"Despesa de {formatar_brl(dados['valor'])} salva em {dados['categoria']}.", "sucesso")
+            avisar_orcamento(dados["categoria"])
+            if request.args.get("origem") == "orcamentos":
+                return redirect(url_for("extratos", tipo="orcamentos"))
             return redirect(url_for("nova_despesa"))
         except ErroValidacao as erro:
             flash(str(erro), "erro")
+            if request.args.get("origem") == "orcamentos":
+                return redirect(url_for("extratos", tipo="orcamentos"))
 
-    return render_template("despesas_nova.html", tela="adicionar", categorias=CATEGORIAS_DESPESA)
+    return render_template("despesas_nova.html", tela="adicionar", categorias=CATEGORIAS_DESPESA,
+                           valores=request.form if request.method == "POST" else request.args)
 
 
 @app.route("/investimentos/novo", methods=["GET", "POST"])
@@ -706,7 +775,77 @@ def novo_orcamento():
         except ErroValidacao as erro:
             flash(str(erro), "erro")
 
-    return render_template("orcamentos_novo.html", tela="adicionar", categorias=CATEGORIAS_ORCAMENTO)
+    return render_template("orcamentos_novo.html", tela="adicionar", categorias=CATEGORIAS_ORCAMENTO,
+                           valores=request.form if request.method == "POST" else request.args)
+
+
+# ---------- Limites direto na tela de orçamentos ----------
+
+def limites_do_mes(categoria):
+    mes = agora().strftime("%Y-%m")
+    return [l for l in banco.listar("orcamentos", mes) if l["categoria"] == categoria]
+
+
+@app.route("/orcamentos/limite", methods=["POST"])
+def definir_limite():
+    """Cria ou troca o limite de uma categoria no mês."""
+    try:
+        categoria = escolher_categoria(request.form.get("categoria"), CATEGORIAS_ORCAMENTO)
+        valor = str(parse_valor(request.form.get("valor")))
+        atuais = limites_do_mes(categoria)
+        if atuais:
+            # Fica um só registro com o novo valor
+            banco.atualizar("orcamentos", str(atuais[0]["id"]), {"valor": valor})
+            for sobra in atuais[1:]:
+                banco.excluir("orcamentos", str(sobra["id"]))
+        else:
+            banco.inserir("orcamentos", {
+                "nome": categoria, "valor": valor, "categoria": categoria,
+                "criado_em": banco.agora_iso()})
+        flash(f"Limite de {categoria}: {formatar_brl(valor)}.", "sucesso")
+    except ErroValidacao as erro:
+        flash(str(erro), "erro")
+    return redirect(url_for("extratos", tipo="orcamentos"))
+
+
+@app.route("/orcamentos/limite/remover", methods=["POST"])
+def remover_limite():
+    categoria = request.form.get("categoria", "")
+    for linha in limites_do_mes(categoria):
+        banco.excluir("orcamentos", str(linha["id"]))
+    flash("Limite removido.", "sucesso")
+    return redirect(url_for("extratos", tipo="orcamentos"))
+
+
+# ---------- Metas: guardar dinheiro ----------
+
+@app.route("/metas/<meta_id>/aporte", methods=["POST"])
+def guardar_na_meta(meta_id):
+    meta = buscar_registro("metas", meta_id)[1]
+    try:
+        valor = str(parse_valor(request.form.get("valor")))
+        banco.inserir("aportes", {
+            "meta_id": meta_id, "valor": valor, "criado_em": banco.agora_iso()})
+        flash(f'{formatar_brl(valor)} aplicados em "{meta["nome"]}".', "sucesso")
+        cartao = montar_metas([meta], banco.listar("aportes"), agora().date())["cartoes"][0]
+        if not cartao["falta"]:
+            flash(f'Parabéns! Você bateu a meta "{meta["nome"]}".', "sucesso")
+    except ErroValidacao as erro:
+        flash(str(erro), "erro")
+    return redirect(url_for("extratos", tipo="metas"))
+
+
+@app.route("/metas/<meta_id>/concluir", methods=["POST"])
+def concluir_meta(meta_id):
+    """Leva uma meta batida para a área de metas concluídas."""
+    meta = buscar_registro("metas", meta_id)[1]
+    cartao = montar_metas([meta], banco.listar("aportes"), agora().date())
+    if cartao["falta"]:
+        flash("Essa meta ainda não foi alcançada.", "erro")
+    else:
+        banco.atualizar("metas", meta_id, {"concluida": agora().strftime("%Y-%m-%d")})
+        flash(f'"{meta["nome"]}" foi para as metas concluídas.', "sucesso")
+    return redirect(url_for("extratos", tipo="metas"))
 
 
 # ---------------------------------------------------------------------------
@@ -733,6 +872,8 @@ def pagina_de_volta(tipo):
     periodo = request.args.get("periodo")
     if request.args.get("origem") == "relatorios":
         return url_for("relatorios", periodo=periodo)
+    if request.args.get("origem") == "orcamentos":
+        return url_for("extratos", tipo="orcamentos")
     return url_for("extratos", tipo=tipo, periodo=periodo)
 
 

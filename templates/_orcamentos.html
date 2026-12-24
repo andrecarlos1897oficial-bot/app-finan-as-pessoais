@@ -1,0 +1,106 @@
+{# Sistema de orçamento do mês: tudo acontece nesta tela.
+   <details> abre e fecha cada categoria sem precisar de JavaScript. #}
+{% set total = painel.total %}
+<section class="vidro-cartao orc-{{ total.situacao if total.limite else 'sem' }}" style="--i: 1">
+  <p class="vidro-legenda">{{ 'Disponível' if total.restante >= 0 else 'Acima do planejado' }} em {{ texto_periodo }}</p>
+  <strong class="vidro-total">{{ (total.restante if total.restante >= 0 else total.excesso)|brl }}</strong>
+  <div class="orc-trilho" role="progressbar" aria-label="Orçamento total usado"
+       aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ total.largura }}">
+    <span class="orc-barra" style="width: {{ total.largura }}%"></span>
+  </div>
+  <p class="orc-linha">
+    <span>{% if total.limite %}{{ total.usado }}% do planejado já usado{% else %}Defina um limite em uma categoria abaixo.{% endif %}</span>
+  </p>
+</section>
+
+<div class="vidro-numeros">
+  <div class="vidro-cartao" style="--i: 2"><span>Renda</span><strong>{{ painel.renda|brl }}</strong></div>
+  <div class="vidro-cartao" style="--i: 3"><span>Planejado</span><strong>{{ total.limite|brl }}</strong></div>
+  <div class="vidro-cartao" style="--i: 4"><span>Gasto</span><strong>{{ painel.gasto|brl }}</strong></div>
+</div>
+
+{% if painel.renda %}
+  <p class="vidro-cartao orc-linha" style="--i: 5">
+    {% if painel.a_planejar >= 0 %}
+      <span>Ainda dá para planejar</span><strong>{{ painel.a_planejar|brl }}</strong>
+    {% else %}
+      <span class="text-neg">Planejado acima da renda</span><strong class="text-neg">{{ (-painel.a_planejar)|brl }}</strong>
+    {% endif %}
+  </p>
+{% endif %}
+
+<h2 class="vidro-titulo">Categorias</h2>
+{% for cartao in painel.cartoes %}
+  <details class="vidro-cartao orc-categoria orc-{{ cartao.situacao }}" style="--i: {{ [loop.index + 4, 9]|min }}">
+    <summary>
+      <span class="orc-linha orc-nome">
+        <strong>{{ cartao.categoria }}</strong>
+        <span class="orc-selo">
+          {{ {'ok': 'Dentro do limite', 'atencao': 'Atenção', 'estourado': 'Estourou', 'sem': 'Sem limite'}[cartao.situacao] }}
+        </span>
+      </span>
+      {% if cartao.limite %}
+        <span class="orc-trilho" role="progressbar" aria-label="{{ cartao.categoria }}: orçamento usado"
+              aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ cartao.largura }}">
+          <span class="orc-barra" style="width: {{ cartao.largura }}%"></span>
+        </span>
+        <span class="orc-linha">
+          <span>{{ cartao.gasto|brl }} de {{ cartao.limite|brl }} ({{ cartao.usado }}%)</span>
+          <span>{% if cartao.restante >= 0 %}Restam {{ cartao.restante|brl }}{% else %}Passou {{ cartao.excesso|brl }}{% endif %}</span>
+        </span>
+      {% elif cartao.gasto %}
+        <span class="orc-linha"><span>Gasto {{ cartao.gasto|brl }}</span></span>
+      {% endif %}
+    </summary>
+
+    {% if cartao.categoria in categorias_de_orcamento %}
+      <form class="orc-form" method="post" action="{{ url_for('definir_limite') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="categoria" value="{{ cartao.categoria }}">
+        <label>Limite do mês (R$)
+          <input name="valor" type="text" inputmode="decimal" autocomplete="off" maxlength="20" required
+                 placeholder="0,00" value="{{ cartao.limite|decimal if cartao.limite else '' }}">
+        </label>
+        <button class="botao" type="submit">Salvar limite</button>
+      </form>
+
+      <form class="orc-form" method="post" action="{{ url_for('nova_despesa', origem='orcamentos') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if cartao.tipos_de_despesa|length > 1 %}
+          <label>Tipo de gasto
+            <select name="categoria">
+              {% for tipo in cartao.tipos_de_despesa %}<option value="{{ tipo }}">{{ tipo }}</option>{% endfor %}
+            </select>
+          </label>
+        {% else %}
+          <input type="hidden" name="categoria" value="{{ cartao.tipos_de_despesa[0] }}">
+        {% endif %}
+        <label>Nova despesa (R$)
+          <input name="valor" type="text" inputmode="decimal" autocomplete="off" maxlength="20" required placeholder="0,00">
+        </label>
+        <button class="botao botao-secundario" type="submit">Lançar despesa</button>
+      </form>
+    {% endif %}
+
+    {% if cartao.despesas %}
+      <ul class="orc-gastos">
+        {% for despesa in cartao.despesas %}
+          <li>
+            <span>{{ despesa.criado_em|data_curta }} · {{ despesa.categoria }}</span>
+            <strong>{{ despesa.valor|brl }}</strong>
+            <a href="{{ url_for('editar', tipo='despesas', registro_id=despesa.id, origem='orcamentos') }}">Editar</a>
+            <a class="text-neg" href="{{ url_for('excluir', tipo='despesas', registro_id=despesa.id, origem='orcamentos') }}">Excluir</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if cartao.limite %}
+      <form class="orc-form" method="post" action="{{ url_for('remover_limite') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="categoria" value="{{ cartao.categoria }}">
+        <button class="botao-perigo" type="submit" data-enviando="Removendo...">Remover limite</button>
+      </form>
+    {% endif %}
+  </details>
+{% endfor %}

@@ -205,6 +205,7 @@
               popovertargetaction="hide" aria-label="Fechar">×</button>
     </div>
 
+    {% if item.modulo != 'metas' %}
     <form method="post" action="{{ url_for('editar', tipo=item.tipo, registro_id=item.id, periodo=periodo, origem=origem) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {% if 'nome' in item.valores %}
@@ -236,6 +237,7 @@
       {% endif %}
       <button class="botao" type="submit">Salvar alterações</button>
     </form>
+    {% endif %}
 
     <details class="janela-excluir">
       <summary>Excluir</summary>

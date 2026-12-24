@@ -50,7 +50,10 @@ class ComoDono(Base):
                 numero = self.criar(tabela, dados)
                 base = f"/extratos/{tipo}/{numero}"
                 lista = self.texto(f"/extratos/{tipo}?periodo=todos")
-                self.assertIn(base + "/editar", lista)
+                if tabela == "metas":  # depois de criada, a meta só pode ser excluída
+                    self.assertNotIn(base + "/editar", lista)
+                else:
+                    self.assertIn(base + "/editar", lista)
                 self.assertIn(base + "/excluir", lista)
 
                 self.assertEqual(self.client.get(base + "/editar").status_code, 200)

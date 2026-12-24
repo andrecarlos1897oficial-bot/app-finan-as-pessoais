@@ -18,11 +18,18 @@
        aria-label="{{ modulo.rotulo_novo }}" title="{{ modulo.rotulo_novo }}">+</a>
   </header>
 
-  {{ alternador(periodo,
-                url_for('extratos', tipo=modulo.tipo, periodo='mensal'),
-                url_for('extratos', tipo=modulo.tipo, periodo='anual'),
-                url_for('extratos', tipo=modulo.tipo, periodo='todos')) }}
+  {% if painel is none and painel_metas is none %}
+    {{ alternador(periodo,
+                  url_for('extratos', tipo=modulo.tipo, periodo='mensal'),
+                  url_for('extratos', tipo=modulo.tipo, periodo='anual'),
+                  url_for('extratos', tipo=modulo.tipo, periodo='todos')) }}
+  {% endif %}
 
+  {% if painel is not none %}
+    {% include "_orcamentos.html" %}
+  {% elif painel_metas is not none %}
+    {% include "_metas.html" %}
+  {% else %}
   <section class="vidro-cartao vidro-grafico" style="--i: 1" aria-label="Total por categoria">
     <p class="vidro-legenda">Total de {{ texto_periodo }}</p>
     <strong class="vidro-total">{{ total }}</strong>
@@ -47,17 +54,24 @@
     <div class="vidro-cartao" style="--i: 4"><span>Maior</span><strong>{{ estatisticas.maior }}</strong></div>
   </div>
 
+  {% endif %}
+
   {% if carteira is not none %}
     <section class="vidro-cartao" style="--i: 5">
       {% include "_carteira.html" %}
     </section>
   {% endif %}
 
-  <h2 class="vidro-titulo">Lançamentos</h2>
-  {% if itens %}
+  {% if painel is none and painel_metas is none %}
+    <h2 class="vidro-titulo">Lançamentos</h2>
+    {% if itens %}
+      {{ lista_itens(itens) }}
+    {% else %}
+      <p class="vidro-cartao vazio" style="--i: 5">Ainda não há registros em {{ modulo.titulo|lower }} neste período.</p>
+    {% endif %}
+  {% elif painel is not none and itens %}
+    <h2 class="vidro-titulo">Seus orçamentos</h2>
     {{ lista_itens(itens) }}
-  {% else %}
-    <p class="vidro-cartao vazio" style="--i: 5">Ainda não há registros em {{ modulo.titulo|lower }} neste período.</p>
   {% endif %}
 </div>
 {% endblock %}

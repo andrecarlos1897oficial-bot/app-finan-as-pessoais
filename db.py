@@ -45,6 +45,15 @@ CREATE TABLE IF NOT EXISTS metas (
     nome TEXT NOT NULL,
     valor_total TEXT NOT NULL,
     tipo TEXT NOT NULL,
+    mensal TEXT NOT NULL DEFAULT '',
+    concluida TEXT NOT NULL DEFAULT '',
+    criado_em TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS aportes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    meta_id TEXT NOT NULL,
+    valor TEXT NOT NULL,
     criado_em TEXT NOT NULL
 );
 
@@ -77,7 +86,8 @@ COLUNAS = {
     "receitas": ("valor", "categoria", "criado_em"),
     "despesas": ("valor", "categoria", "criado_em"),
     "investimentos": ("valor", "categoria", "ativo", "quantidade", "criado_em"),
-    "metas": ("nome", "valor_total", "tipo", "criado_em"),
+    "metas": ("nome", "valor_total", "tipo", "mensal", "concluida", "criado_em"),
+    "aportes": ("meta_id", "valor", "criado_em"),  # dinheiro guardado em uma meta
     "orcamentos": ("nome", "valor", "categoria", "criado_em"),
 }
 
@@ -122,6 +132,12 @@ def init_db():
     colunas = [c["name"] for c in db.execute("PRAGMA table_info(investimentos)")]
     if "quantidade" not in colunas:
         db.execute("ALTER TABLE investimentos ADD COLUMN quantidade INTEGER NOT NULL DEFAULT 0")
+
+    # E os mais antigos não têm as colunas das metas mensais e concluídas
+    colunas = [c["name"] for c in db.execute("PRAGMA table_info(metas)")]
+    for coluna in ("mensal", "concluida"):
+        if coluna not in colunas:
+            db.execute("ALTER TABLE metas ADD COLUMN %s TEXT NOT NULL DEFAULT ''" % coluna)
     db.commit()
 
 
@@ -201,6 +217,11 @@ def atualizar(tabela, registro_id, dados):
 def excluir(tabela, registro_id):
     if tabela not in COLUNAS:
         raise ValueError("Tabela desconhecida: %s" % tabela)
+    # Sem a meta, o que foi guardado nela não faz mais sentido
+    if tabela == "metas":
+        for aporte in listar("aportes"):
+            if str(aporte["meta_id"]) == str(registro_id):
+                excluir("aportes", str(aporte["id"]))
     if usa_firebase():
         return db_firebase.excluir(tabela, registro_id, demo_atual())
     db = get_db()

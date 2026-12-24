@@ -12,7 +12,7 @@ CATEGORIAS_RECEITA = [
 
 CATEGORIAS_DESPESA = [
     "Restaurante", "Mercado", "Moradia/Contas", "Transporte", "Combustível",
-    "Público", "Saúde", "Educação", "Vestuário", "Lazer", "Pets", "Presentes",
+    "Público", "Saúde", "Educação", "Vestuário", "Lazer", "Pets", "Presentes", "Viagem", "Manutenção",
 ]
 
 CATEGORIAS_INVESTIMENTO = [

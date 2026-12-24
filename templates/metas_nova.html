@@ -2,6 +2,8 @@
 {% block titulo %}{{ 'Editar meta' if acao else 'Nova meta' }} · {{ app_nome }}{% endblock %}
 {% from "_reference_components.html" import form_header, campo_valor, grade_categorias %}
 
+{% block classe_corpo %}tela-vidro{% endblock %}
+
 {% block conteudo %}
 {% set valores = valores if valores is defined else request.form %}
 <form class="cartao formulario cor-metas" method="post" action="{{ acao or url_for('nova_meta') }}">
@@ -16,6 +18,20 @@
 
   {{ campo_valor('valor_total', 'Valor total da meta', 'Valor total que você quer alcançar.',
                  valores.get('valor_total', '')) }}
+
+  {% if not acao %}
+    <div class="campo">
+      <label for="mensal">Quanto guardar por mês (opcional)</label>
+      <input id="mensal" name="mensal" type="text" inputmode="decimal" autocomplete="off" maxlength="20"
+             placeholder="Ex.: 300,00" value="{{ valores.get('mensal', '') }}">
+    </div>
+    <div class="campo">
+      <label for="meses">Ou alcançar em quantos meses (opcional)</label>
+      <input id="meses" name="meses" type="text" inputmode="numeric" maxlength="3"
+             placeholder="Ex.: 12" value="{{ valores.get('meses', '') }}">
+      <p class="ajuda">Se preencher os meses, o app calcula o valor de cada mês.</p>
+    </div>
+  {% endif %}
 
   {{ grade_categorias('tipo', 'Tipo de meta', tipos, valores.get('tipo')) }}
 

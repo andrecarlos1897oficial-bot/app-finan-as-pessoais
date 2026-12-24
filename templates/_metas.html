@@ -1,0 +1,103 @@
+{# Sistema de metas: tudo acontece nesta tela.
+   <details> abre e fecha cada meta sem precisar de JavaScript. #}
+<section class="vidro-cartao orc-ok" style="--i: 1">
+  {% if painel_metas.cartoes or painel_metas.concluidas %}
+    <p class="vidro-legenda">Já guardado</p>
+    <strong class="vidro-total">{{ painel_metas.guardado|brl }}</strong>
+    <div class="orc-trilho" role="progressbar" aria-label="Total guardado nas metas"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ painel_metas.largura }}">
+      <span class="orc-barra" style="width: {{ painel_metas.largura }}%"></span>
+    </div>
+    <p class="orc-linha"><span>{{ painel_metas.usado }}% de {{ painel_metas.alvo|brl }}</span></p>
+  {% else %}
+    <p class="vazio">Crie sua primeira meta no botão + para começar a guardar.</p>
+  {% endif %}
+</section>
+
+{% if painel_metas.cartoes or painel_metas.concluidas %}
+  <div class="vidro-numeros">
+    <div class="vidro-cartao" style="--i: 2"><span>Falta</span><strong>{{ painel_metas.falta|brl }}</strong></div>
+    <div class="vidro-cartao" style="--i: 3"><span>Por mês</span><strong>{{ painel_metas.por_mes|brl }}</strong></div>
+    <div class="vidro-cartao" style="--i: 4"><span>Falta no mês</span><strong>{{ painel_metas.falta_no_mes|brl }}</strong></div>
+  </div>
+{% endif %}
+
+{% if painel_metas.cartoes %}
+  <h2 class="vidro-titulo">Em andamento</h2>
+{% endif %}
+
+{% for meta in painel_metas.cartoes %}
+  <details class="vidro-cartao orc-categoria orc-ok" style="--i: {{ [loop.index + 4, 9]|min }}">
+    <summary>
+      <span class="orc-linha orc-nome">
+        <strong>{{ meta.nome }}</strong>
+        <span class="orc-selo">
+          {{ {'concluida': 'Concluída', 'mes_ok': 'Mês em dia', 'pendente': meta.usado ~ '%'}[meta.situacao] }}
+        </span>
+      </span>
+      <span class="orc-trilho" role="progressbar" aria-label="{{ meta.nome }}: quanto já foi guardado"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ meta.largura }}">
+        <span class="orc-barra" style="width: {{ meta.largura }}%"></span>
+      </span>
+      <span class="orc-linha">
+        <span>{{ meta.guardado|brl }} de {{ meta.alvo|brl }}</span>
+        <span>{% if meta.falta %}Falta {{ meta.falta|brl }}{% else %}Meta alcançada{% endif %}</span>
+      </span>
+    </summary>
+
+    {% if meta.falta %}
+      {% if meta.previsao %}
+        <p class="ajuda">Guardando {{ meta.mensal|brl }} por mês: {{ meta.meses }}
+          {{ 'mês' if meta.meses == 1 else 'meses' }}, até {{ meta.previsao }}.</p>
+      {% endif %}
+      <form class="orc-form" method="post" action="{{ url_for('guardar_na_meta', meta_id=meta.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Adicionar valor (R$)
+          <input name="valor" type="text" inputmode="decimal" autocomplete="off" maxlength="20" required
+                 placeholder="0,00" value="{{ meta.falta_no_mes|decimal if meta.falta_no_mes else '' }}">
+        </label>
+        <button class="botao" type="submit">Adicionar na meta</button>
+      </form>
+    {% else %}
+      <button type="button" class="meta-batida" popovertarget="batida-{{ meta.id }}">🏆 Meta batida!</button>
+      {# "manual": a janela só fecha pelo botão, que leva a meta para as concluídas #}
+      <div id="batida-{{ meta.id }}" class="janela meta-festa" popover="manual" role="dialog"
+           aria-labelledby="batida-{{ meta.id }}-titulo">
+        <p class="meta-trofeu" aria-hidden="true">🏆</p>
+        <h2 id="batida-{{ meta.id }}-titulo">Parabéns!</h2>
+        <p>Você juntou {{ meta.guardado|brl }} e bateu a meta <strong>{{ meta.nome }}</strong>.</p>
+        <form method="post" action="{{ url_for('concluir_meta', meta_id=meta.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="botao" type="submit">Ir para concluídas</button>
+        </form>
+      </div>
+    {% endif %}
+
+    <details class="janela-excluir">
+      <summary>Excluir meta</summary>
+      <form class="orc-form" method="post" action="{{ url_for('excluir', tipo='metas', registro_id=meta.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p class="ajuda">A meta e o que foi guardado nela são apagados, sem volta.</p>
+        <button class="botao-perigo" type="submit" data-enviando="Excluindo...">Confirmar exclusão</button>
+      </form>
+    </details>
+  </details>
+{% endfor %}
+
+{% if painel_metas.concluidas %}
+  <h2 class="vidro-titulo">Metas concluídas</h2>
+  {% for meta in painel_metas.concluidas %}
+    <section class="vidro-cartao orc-ok" style="--i: {{ [loop.index + 5, 9]|min }}">
+      <p class="orc-linha orc-nome"><strong>🏆 {{ meta.nome }}</strong><span class="orc-selo">Concluída</span></p>
+      <p class="orc-linha"><span>{{ meta.guardado|brl }} de {{ meta.alvo|brl }}</span></p>
+      <details class="janela-excluir">
+        <summary>Excluir meta</summary>
+        <form class="orc-form" method="post" action="{{ url_for('excluir', tipo='metas', registro_id=meta.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <p class="ajuda">A meta e o que foi guardado nela são apagados, sem volta.</p>
+          <button class="botao-perigo" type="submit" data-enviando="Excluindo...">Confirmar exclusão</button>
+        </form>
+      </details>
+    </section>
+  {% endfor %}
+{% endif %}
