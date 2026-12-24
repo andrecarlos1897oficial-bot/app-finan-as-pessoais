@@ -1,0 +1,56 @@
+{# Menu radial do celular: o botão do centro abre cinco círculos em volta dele.
+   O <details> abre e fecha sozinho, sem precisar de JavaScript.
+   A posição de cada círculo vem do --angulo, definido no style.css. #}
+<nav class="menu-radial" aria-label="Navegação principal"
+     {% if add_sheet_open %}inert aria-hidden="true"{% endif %}>
+  <details data-menu-radial>
+    <summary class="radial-centro">
+      <img src="{{ url_for('static', filename='logo.svg') }}?v=2" alt="" width="34" height="34">
+      <span class="radial-texto-abrir">Menu</span>
+      <span class="radial-texto-fechar">Fechar</span>
+    </summary>
+
+    <span class="radial-base" aria-hidden="true"></span>
+    <span class="radial-arco" aria-hidden="true"></span>
+
+    <a class="radial-item radial-painel" href="{{ url_for('dashboard') }}" {% if tela == 'resumo' and not add_sheet_open %}aria-current="page"{% endif %}>
+      <span class="radial-seta" aria-hidden="true"></span>
+      <span class="radial-miolo">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>
+        Painel
+      </span>
+    </a>
+
+    <a class="radial-item radial-relatorios" href="{{ url_for('relatorios') }}" {% if request.endpoint == 'relatorios' %}aria-current="page"{% endif %}>
+      <span class="radial-seta" aria-hidden="true"></span>
+      <span class="radial-miolo">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>
+        Relatórios
+      </span>
+    </a>
+
+    <a class="radial-item radial-lancar" href="{{ url_for('dashboard', painel='adicionar') }}" {% if tela == 'adicionar' or add_sheet_open %}aria-current="page"{% endif %}>
+      <span class="radial-seta" aria-hidden="true"></span>
+      <span class="radial-miolo">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Lançar
+      </span>
+    </a>
+
+    <a class="radial-item radial-perfil" href="{{ url_for('perfil') }}" {% if tela == 'perfil' %}aria-current="page"{% endif %}>
+      <span class="radial-seta" aria-hidden="true"></span>
+      <span class="radial-miolo">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3.5-8 8-8s8 3 8 8"/></svg>
+        Perfil
+      </span>
+    </a>
+
+    <a class="radial-item radial-ajustes" href="{{ url_for('configuracoes') }}" {% if tela == 'configuracoes' %}aria-current="page"{% endif %}>
+      <span class="radial-seta" aria-hidden="true"></span>
+      <span class="radial-miolo">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        Ajustes
+      </span>
+    </a>
+  </details>
+</nav>

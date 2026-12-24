@@ -1,0 +1,9 @@
+# Nunca enviar para a Vercel
+instance/
+.env
+.env.*
+*.key
+*.pem
+*.sqlite
+*.zip
+.claude/

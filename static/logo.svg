@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Minhas Finanças</title>
+  <defs>
+    <linearGradient id="claro" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#e9b949"/>
+      <stop offset="1" stop-color="#fff0a8"/>
+    </linearGradient>
+    <linearGradient id="escuro" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a86f1c"/>
+      <stop offset="1" stop-color="#dba53a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Hexágono do painel, aberto no canto por onde o M sobe -->
+  <path d="M54.5 28V47L32 60L9.5 47V21L32 8L40 12.6" fill="none"
+        stroke="#e0ad42" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Letra M feita de uma fita dobrada: pernas escuras, dobras claras -->
+  <path d="M15 32L22 37.5V46.5H15z" fill="url(#escuro)"/>
+  <path d="M42 33L49 24V46.5H42z" fill="url(#escuro)"/>
+  <path d="M15 23.5L32 37.5V47.5L15 33.5z" fill="#d9a036"/>
+  <path d="M32 37.5L49 15V26.5L32 47.5z" fill="url(#claro)"/>
+
+  <!-- Moeda no ponto mais alto -->
+  <circle cx="54" cy="8.5" r="4.5" fill="url(#claro)"/>
+</svg>

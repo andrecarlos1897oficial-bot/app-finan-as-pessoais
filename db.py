@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS investimentos (
     valor TEXT NOT NULL,
     categoria TEXT NOT NULL,
     ativo TEXT NOT NULL DEFAULT '',
+    quantidade INTEGER NOT NULL DEFAULT 0,
     criado_em TEXT NOT NULL
 );
 
@@ -48,6 +49,12 @@ CREATE TABLE IF NOT EXISTS orcamentos (
     criado_em TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS cotacoes (
+    ticker TEXT PRIMARY KEY,
+    dados TEXT NOT NULL,
+    salvo_em REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS configuracoes (
     chave TEXT PRIMARY KEY,
     valor TEXT NOT NULL
@@ -62,7 +69,7 @@ CREATE INDEX IF NOT EXISTS idx_investimentos_data ON investimentos (criado_em);
 COLUNAS = {
     "receitas": ("valor", "categoria", "criado_em"),
     "despesas": ("valor", "categoria", "criado_em"),
-    "investimentos": ("valor", "categoria", "ativo", "criado_em"),
+    "investimentos": ("valor", "categoria", "ativo", "quantidade", "criado_em"),
     "metas": ("nome", "valor_total", "tipo", "criado_em"),
     "orcamentos": ("nome", "valor", "categoria", "criado_em"),
 }
@@ -87,6 +94,11 @@ def init_db():
     """Cria o schema se ainda não existir. Roda na inicialização do app."""
     db = get_db()
     db.executescript(ESQUEMA)
+
+    # Bancos criados antes desta versão ainda não têm a coluna "quantidade"
+    colunas = [c["name"] for c in db.execute("PRAGMA table_info(investimentos)")]
+    if "quantidade" not in colunas:
+        db.execute("ALTER TABLE investimentos ADD COLUMN quantidade INTEGER NOT NULL DEFAULT 0")
     db.commit()
 
 
@@ -144,6 +156,21 @@ def salvar_config(chave, valor):
         "INSERT INTO configuracoes (chave, valor) VALUES (?, ?) "
         "ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor",
         (chave, str(valor)),
+    )
+    db.commit()
+
+
+def obter_cotacao(ticker):
+    return get_db().execute(
+        "SELECT dados, salvo_em FROM cotacoes WHERE ticker = ?", (ticker,)
+    ).fetchone()
+
+
+def salvar_cotacao(ticker, dados, salvo_em):
+    db = get_db()
+    db.execute(
+        "INSERT OR REPLACE INTO cotacoes (ticker, dados, salvo_em) VALUES (?, ?, ?)",
+        (ticker, dados, salvo_em),
     )
     db.commit()
 

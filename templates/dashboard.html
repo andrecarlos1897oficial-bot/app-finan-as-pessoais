@@ -1,80 +1,129 @@
 {% extends "base.html" %}
-{% block titulo %}Resumo Financeiro · {{ app_nome }}{% endblock %}
+{% block titulo %}Painel Financeiro · {{ app_nome }}{% endblock %}
+
+{% from "_reference_components.html" import alternador %}
 
 {% block conteudo %}
-<section class="cartao" aria-labelledby="titulo-fluxo">
-  <div class="cartao-topo">
-    <div>
-      <h2 id="titulo-fluxo" class="cartao-titulo">Fluxo de caixa geral</h2>
-    </div>
-    <div class="alternador" role="group" aria-label="Período do resumo">
-      <a href="{{ url_for('dashboard', periodo='anual') }}"
-         {% if periodo == 'anual' %}class="ativo" aria-current="true"{% endif %}>Anual</a>
-      <a href="{{ url_for('dashboard', periodo='mensal') }}"
-         {% if periodo == 'mensal' %}class="ativo" aria-current="true"{% endif %}>Mensal</a>
-    </div>
-  </div>
+{# Posição de cada pétala: rot = giro em graus, lx e ly = lugar do texto #}
+{% set posicoes_hex = [
+  {'rot': 330, 'lx': 207, 'ly': 142},
+  {'rot': 30,  'lx': 393, 'ly': 142},
+  {'rot': 90,  'lx': 485, 'ly': 302},
+  {'rot': 150, 'lx': 393, 'ly': 461},
+  {'rot': 210, 'lx': 207, 'ly': 461},
+  {'rot': 270, 'lx': 115, 'ly': 302}
+] %}
 
-  {% if tem_dados %}
-    <div class="rosca-area">
-      <svg class="rosca" viewBox="0 0 200 200" role="img"
-           aria-label="Gráfico de rosca com a distribuição financeira do período">
-        <circle cx="100" cy="100" r="64" class="rosca-fundo"></circle>
-        {% for segmento in segmentos %}
-          <a href="{{ url_for('extratos', tipo=segmento.nome|lower, periodo=periodo) }}" class="rosca-link">
-            <circle cx="100" cy="100" r="64"
-                    class="rosca-fatia"
-                    stroke="{{ segmento.cor }}"
-                    stroke-dasharray="{{ segmento.comprimento }} {{ 402.12 - segmento.comprimento }}"
-                    stroke-dashoffset="{{ segmento.offset }}"
-                    transform="rotate(-90 100 100)">
-              <title>{{ segmento.nome }}: {{ segmento.percentual_texto }}% ({{ segmento.valor_texto }}) - Clique para ver extratos</title>
-            </circle>
-          </a>
-        {% endfor %}
+<section class="painel-cabecalho" aria-labelledby="titulo-fluxo">
+  <div>
+    <h1 id="titulo-fluxo" class="painel-titulo">Resumo de {{ texto_periodo }}</h1>
+  </div>
+  {{ alternador(periodo,
+                url_for('dashboard', periodo='mensal'),
+                url_for('dashboard', periodo='anual')) }}
+</section>
+
+<div class="hex-hub-center" data-hex-workspace
+     data-saldo="{{ resumo.saldo }}"
+     data-saldo-positivo="{{ 'true' if resumo.saldo_positivo else 'false' }}"
+     data-periodo="{{ 'Mensal' if periodo == 'mensal' else 'Anual' }}">
+
+  <section class="hex-stage" aria-label="Menu hexagonal de funções financeiras">
+    <div class="hex-canvas" data-hex-canvas>
+      <div class="hex-aura" data-hex-aura aria-hidden="true"></div>
+
+      <svg class="hex-svg" viewBox="40 40 520 520" role="group"
+           aria-label="Hexágono interativo com 6 funções financeiras">
+        <defs>
+          {% for petala in petalas %}
+            <linearGradient id="ring-{{ petala.id }}" class="cor-{{ petala.id }}" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="var(--cor-escura)"/>
+              <stop offset="100%" stop-color="var(--cor-clara)"/>
+            </linearGradient>
+          {% endfor %}
+          <linearGradient id="petal-surface" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--hex-petal-top)"/>
+            <stop offset="100%" stop-color="var(--hex-petal-bottom)"/>
+          </linearGradient>
+          <radialGradient id="center-depth" cx="35%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="var(--hex-center-top)"/>
+            <stop offset="100%" stop-color="var(--hex-center-bg)"/>
+          </radialGradient>
+          <filter id="wedge-shadow" x="-16%" y="-16%" width="132%" height="136%">
+            <feDropShadow dx="0" dy="9" stdDeviation="11" flood-color="var(--shadow-color)" flood-opacity="var(--shadow-opacity)"/>
+          </filter>
+          <filter id="center-shadow" x="-22%" y="-22%" width="144%" height="148%">
+            <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="var(--shadow-color)" flood-opacity="var(--shadow-opacity-strong)"/>
+          </filter>
+        </defs>
+
+        <!-- Base do anel interno colorido (6 segmentos perfeitamente alinhados às pétalas) -->
+        <g class="hex-ring-group" data-hex-ring-group>
+          {% for petala in petalas %}
+            {% set pos = posicoes_hex[loop.index0] %}
+            <path class="hex-ring-seg cor-{{ petala.id }}"
+                  data-hex-ring-seg="{{ petala.id }}"
+                  d="M 245.56 200.98 A 113.0 113.0 0 0 1 354.44 200.98"
+                  transform="rotate({{ pos.rot }} 300 300)"
+                  stroke="url(#ring-{{ petala.id }})"/>
+          {% endfor %}
+        </g>
+
+        <!-- 6 pétalas brancas em relevo (estilo soft UI / infográfico geométrico) -->
+        <g class="hex-blades" data-hex-blades filter="url(#wedge-shadow)">
+          {% for petala in petalas %}
+            {% set pos = posicoes_hex[loop.index0] %}
+            <a href="{{ url_for('extratos', tipo=petala.tipo, periodo=periodo) }}"
+               class="hex-petal cor-{{ petala.id }}"
+               data-hex-trigger="{{ petala.id }}"
+               data-hex-title="{{ petala.titulo }}"
+               data-hex-total="{{ petala.total }}"
+               data-hex-count="{{ petala.quantidade }}"
+               aria-label="{{ petala.numero }} {{ petala.titulo }}: {{ petala.total }}, {{ petala.quantidade }}. Clique para abrir.">
+              <g class="hex-petal-motion" style="transform-origin: {{ pos.lx }}px {{ pos.ly }}px;">
+                <path class="hex-petal-shape"
+                      d="M 239.94 186.97 L 193.05 105.75 L 278.00 56.70 A 44.0 44.0 0 0 1 322.00 56.70 L 406.95 105.75 L 360.06 186.97 A 128.0 128.0 0 0 0 239.94 186.97 Z"
+                      transform="rotate({{ pos.rot }} 300 300)"
+                      fill="url(#petal-surface)"/>
+                <g class="hex-petal-label" transform="translate({{ pos.lx }}, {{ pos.ly }})">
+                  <g class="hex-petal-icon" transform="translate(-8, -52)" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    {% if petala.id == 'entradas' %}
+                      <path d="M3 13L13 3M6.5 3H13v6.5"/>
+                    {% elif petala.id == 'saidas' %}
+                      <path d="M3 3l10 10M13 6.5V13H6.5"/>
+                    {% elif petala.id == 'investimentos' %}
+                      <path d="M1.5 12l4-4 2.5 2.5L14.5 4M10.5 4h4v4"/>
+                    {% elif petala.id == 'metas' %}
+                      <circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.2"/>
+                    {% elif petala.id == 'orcamentos' %}
+                      <rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 7h6M5 10h3.2"/>
+                    {% else %}
+                      <path d="M2.5 12.5V8.5m3.5 4V4.5m3.5 8V6.5m3.5 6V3"/>
+                    {% endif %}
+                  </g>
+                  <text class="hex-num" x="0" y="-10" text-anchor="middle">{{ petala.numero }}</text>
+                  <text class="hex-name" x="0" y="11" text-anchor="middle">{{ petala.titulo }}</text>
+                  <text class="hex-val" x="0" y="29" text-anchor="middle">{{ petala.total }}</text>
+                </g>
+              </g>
+            </a>
+          {% endfor %}
+        </g>
+
+        <!-- Medalhão central em relevo com anel duplo delicado -->
+        <g filter="url(#center-shadow)">
+          <circle class="hex-center-bg" cx="300" cy="300" r="99" fill="url(#center-depth)"/>
+        </g>
+        <circle class="hex-center-rim-outer" data-hex-rim cx="300" cy="300" r="95"/>
+        <circle class="hex-center-rim-inner" cx="300" cy="300" r="88"/>
       </svg>
 
-      <ul class="legenda">
-        {% for segmento in segmentos %}
-          <li>
-            <a href="{{ url_for('extratos', tipo=segmento.nome|lower, periodo=periodo) }}" class="legenda-link">
-              <span class="ponto" style="background: {{ segmento.cor }}" aria-hidden="true"></span>
-              <span class="legenda-nome">{{ segmento.nome }}</span>
-              <span class="legenda-pct">{{ segmento.percentual_texto }}%</span>
-              <span class="legenda-valor">{{ segmento.valor_texto }}</span>
-            </a>
-          </li>
-        {% endfor %}
-      </ul>
+      <div class="hex-center" data-hex-center aria-live="polite">
+        <span class="hex-center-label" data-hex-center-label>Saldo {{ 'do mês' if periodo == 'mensal' else 'do ano' }}</span>
+        <strong class="hex-center-value {% if not resumo.saldo_positivo %}is-negative{% endif %}" data-hex-center-value>{{ resumo.saldo }}</strong>
+        <span class="hex-center-meta" data-hex-center-meta>Toque p/ abrir</span>
+      </div>
     </div>
-  {% else %}
-    <div class="vazio">
-      <p>Ainda não há lançamentos neste período.</p>
-      <a class="botao" href="{{ url_for('adicionar') }}">Adicionar primeiro lançamento</a>
-    </div>
-  {% endif %}
-</section>
-
-<section class="cartao" aria-labelledby="titulo-resumo-periodo">
-  <div class="cartao-topo">
-    <h2 id="titulo-resumo-periodo" class="cartao-titulo">
-      Resumo geral {% if periodo == 'anual' %}do ano{% else %}do mês{% endif %}
-    </h2>
-  </div>
-
-  <ul class="mini-barras">
-    {% for item in mini_barras %}
-      <li>
-        <div class="mini-topo">
-          <span>{{ item.rotulo }}:</span>
-          <strong>{{ item.valor_texto }}</strong>
-        </div>
-        <div class="mini-trilho" role="img"
-             aria-label="{{ item.rotulo }}: {{ item.valor_texto }}, barra de {{ item.barra }}% da maior categoria">
-          <span class="mini-preenchimento" style="height: {{ item.barra }}%; background: {{ item.cor }}"></span>
-        </div>
-      </li>
-    {% endfor %}
-  </ul>
-</section>
+  </section>
+</div>
 {% endblock %}

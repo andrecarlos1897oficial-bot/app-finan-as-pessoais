@@ -1,0 +1,35 @@
+{# Carteira com preços online. Usada na tela de Investimentos. #}
+<h2 class="relatorio-lista-titulo">Minha carteira agora</h2>
+{% if carteira %}
+  <ul class="lista-extrato">
+    {% for item in carteira %}
+      <li class="item-extrato">
+        <div>
+          <strong>{{ item.ticker }}</strong>
+          {% if item.cotacao %}
+            <span class="{{ 'text-neg' if item.cotacao.variacao < 0 else 'text-pos' }}">
+              {{ '%+.2f'|format(item.cotacao.variacao)|replace('.', ',') }}%
+            </span>
+            <p class="carteira-detalhe">
+              Preço: {{ item.cotacao.preco|brl }}
+              · Dividendos por cota (12 meses): {{ item.cotacao.dividendos_12m|brl }}
+            </p>
+            <p class="carteira-detalhe">Atualizado em {{ item.cotacao.salvo_em|hora }}</p>
+          {% else %}
+            <p class="carteira-detalhe">Cotação indisponível. Confira o código e a internet.</p>
+          {% endif %}
+        </div>
+        {% if item.valor_atual is defined %}
+          <div class="carteira-valores">
+            <strong>{{ item.valor_atual|brl }}</strong>
+            <p class="carteira-detalhe">{{ item.quantidade }} cota{{ 's' if item.quantidade != 1 }}</p>
+            <p class="{{ 'text-neg' if item.resultado < 0 else 'text-pos' }}">{{ item.resultado|brl }}</p>
+          </div>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  <p class="carteira-detalhe">Fonte: Yahoo Finance. Os preços podem ter atraso; a página recarrega a cada 15 minutos.</p>
+{% else %}
+  <p class="vazio">Lance um investimento com o código do ativo (ex.: PETR4) para ver o preço aqui.</p>
+{% endif %}

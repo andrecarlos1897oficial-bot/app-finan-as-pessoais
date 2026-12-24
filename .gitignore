@@ -4,3 +4,12 @@ __pycache__/
 venv/
 .venv/
 .env
+# Copias de seguranca, bancos e arquivos locais
+*.zip
+*.sqlite
+.claude/
+# Segredos: senhas, chaves e tokens nunca entram no Git
+.env.*
+*.key
+*.pem
+secret_key.txt

@@ -4,8 +4,12 @@ import os
 import tempfile
 import unittest
 
+# Banco temporário: precisa ser definido antes de importar o app.
+os.environ.setdefault("FINANCAS_DB", os.path.join(tempfile.mkdtemp(), "teste.sqlite"))
+
 import db as banco
-from app import create_app, proteger_celula_csv
+from app import app
+from utils import proteger_celula_csv
 
 
 class ProtecaoFormulaCsvTest(unittest.TestCase):
@@ -27,13 +31,11 @@ class ProtecaoFormulaCsvTest(unittest.TestCase):
 
     def test_exportacao_protege_campos_textuais_no_banco_temporario(self):
         with tempfile.TemporaryDirectory() as diretorio:
-            caminho_db = os.path.join(diretorio, "test.sqlite")
-            app = create_app({
-                "TESTING": True,
-                "DATABASE": caminho_db,
-                "SECRET_KEY": "test-secret",
-            })
+            banco_anterior = app.config["DATABASE"]
+            self.addCleanup(app.config.update, DATABASE=banco_anterior)
+            app.config["DATABASE"] = os.path.join(diretorio, "test.sqlite")
             with app.app_context():
+                banco.init_db()
                 banco.inserir("investimentos", {
                     "valor": "12.50",
                     "categoria": "\t=1+1",

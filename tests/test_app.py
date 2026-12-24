@@ -1,29 +1,33 @@
 """Testes de integração para o app Minhas Finanças."""
 import os
-import csv
-import io
 import tempfile
 import unittest
+from decimal import Decimal
 
-from app import create_app, proteger_celula_csv
+# Os testes usam um banco temporário, para nunca mexer nos seus dados reais.
+# Esta linha precisa vir antes de importar o app.
+PASTA_TESTE = tempfile.mkdtemp()
+os.environ["FINANCAS_DB"] = os.path.join(PASTA_TESTE, "teste.sqlite")
+
+from app import app
+from utils import (
+    escolher_categoria, formatar_data, montar_barras, parse_valor,
+    proteger_celula_csv, somar,
+)
 import db as banco
 
-
-# Caminho do banco usado nos testes (instância local, não o persistente de produção)
-BANCO_TESTE = os.path.join(
-    os.path.dirname(os.path.abspath("app.py")),
-    "instance", "financas.sqlite",
-)
+app.config["TESTING"] = True
+app.config["COTACOES"] = False
+app.config["DATABASE"] = os.environ["FINANCAS_DB"]
+with app.app_context():
+    banco.init_db()
 
 
 class TesteRotas(unittest.TestCase):
     """Verifica se as rotas principais retornam 200."""
 
     def setUp(self):
-        self.app = create_app({
-            "TESTING": True,
-            "DATABASE": BANCO_TESTE,
-        })
+        self.app = app
         self.client = self.app.test_client()
 
     def test_dashboard_get(self):
@@ -75,33 +79,26 @@ class TesteValidacao(unittest.TestCase):
     """Verifica validações de entrada."""
 
     def setUp(self):
-        self.app = create_app({
-            "TESTING": True,
-            "DATABASE": BANCO_TESTE,
-        })
+        self.app = app
         self.client = self.app.test_client()
 
     def test_valor_invalido_espaco(self):
         """'1 2' deve ser rejeitado."""
-        from app import parse_valor
         with self.assertRaises(Exception):
             parse_valor("1 2")
 
     def test_valor_invalido_r2(self):
         """'1R$2' deve ser rejeitado."""
-        from app import parse_valor
         with self.assertRaises(Exception):
             parse_valor("1R$2")
 
     def test_valor_valido_real(self):
         """'R$ 50' deve ser aceito."""
-        from app import parse_valor
         valor = parse_valor("R$ 50")
         self.assertEqual(valor, 50.00)
 
     def test_categoria_invalida(self):
         """Categoria fora da lista deve ser rejeitada."""
-        from app import escolher_categoria
         with self.assertRaises(Exception):
             escolher_categoria("CategoriaX", ["Salário"])
 
@@ -110,54 +107,78 @@ class TesteCalculos(unittest.TestCase):
     """Verifica cálculos de agregação."""
 
     def setUp(self):
-        self.app = create_app({
-            "TESTING": True,
-            "DATABASE": BANCO_TESTE,
-        })
+        self.app = app
 
-    def test_montar_rosca(self):
-        from app import montar_rosca
-        with self.app.app_context():
-            # Dados mínimos para gerar segmentos
-            banco.inserir("receitas", {
-                "valor": "1500.00",
-                "categoria": "Salário",
-                "criado_em": "2026-01",
-            })
-            banco.inserir("receitas", {
-                "valor": "500.00",
-                "categoria": "Freelance",
-                "criado_em": "2026-01",
-            })
-            banco.inserir("despesas", {
-                "valor": "800.00",
-                "categoria": "Moradia/Contas",
-                "criado_em": "2026-01",
-            })
-            segmentos, total = montar_rosca(
-                banco.listar("receitas", "2026-01"),
-                banco.listar("despesas", "2026-01"),
-                [], []
-            )
-            self.assertGreater(len(segmentos), 0)
+    def test_montar_barras(self):
+        barras = montar_barras(Decimal("2000"), Decimal("500"))
+        self.assertEqual(barras[0]["largura"], 100.0)
+        self.assertEqual(barras[1]["largura"], 25.0)
+        self.assertEqual(barras[1]["valor"], "R$ 500,00")
+
+    def test_formatar_data(self):
+        self.assertEqual(formatar_data("2026-12-23 09:08:00"), "23/12/2026 09:08")
+        self.assertEqual(formatar_data("2026-01"), "2026-01")
 
     def test_somar_vazio(self):
-        from app import somar
         self.assertEqual(somar([]), 0)
 
-    def test_por_categoria_vazio(self):
-        from app import por_categoria
-        self.assertEqual(por_categoria([]), {})
+
+class TesteFormularios(unittest.TestCase):
+    """Envia os formulários como o navegador faria."""
+
+    def setUp(self):
+        self.client = app.test_client()
+        self.client.get("/")
+        with self.client.session_transaction() as sessao:
+            self.token = sessao["csrf_token"]
+
+    def enviar(self, endereco, **dados):
+        dados["csrf_token"] = self.token
+        return self.client.post(endereco, data=dados, follow_redirects=True).get_data(as_text=True)
+
+    def test_cada_lancamento_aparece_no_extrato(self):
+        casos = [
+            ("/receitas/nova", "receitas", {"valor": "1.111,11", "categoria": "Salário"}),
+            ("/despesas/nova", "despesas", {"valor": "222,22", "categoria": "Mercado"}),
+            ("/investimentos/novo", "reservas",
+             {"valor": "333,33", "categoria": "Ações", "ativo": "PETR4"}),
+            ("/metas/nova", "metas",
+             {"valor_total": "444,44", "nome": "Carro", "tipo": "Comprar Carro"}),
+            ("/orcamentos/novo", "orcamentos",
+             {"valor": "555,55", "nome": "Feira", "categoria": "Mercado"}),
+        ]
+        for endereco, tipo, dados in casos:
+            with self.subTest(tipo=tipo):
+                self.assertIn("aviso-sucesso", self.enviar(endereco, **dados))
+                valor = "R$ " + (dados.get("valor") or dados.get("valor_total"))
+                for pagina in (tipo, "relatorios"):
+                    html = self.client.get("/extratos/" + pagina).get_data(as_text=True)
+                    self.assertIn(valor, html)
+
+    def test_valor_errado_mostra_erro_e_mantem_o_texto(self):
+        html = self.enviar("/receitas/nova", valor="abc", categoria="Salário")
+        self.assertIn("aviso-erro", html)
+        self.assertIn('value="abc"', html)
+
+    def test_formulario_sem_token_e_recusado(self):
+        resposta = self.client.post("/receitas/nova", data={"valor": "10"})
+        self.assertEqual(resposta.status_code, 400)
+
+    def test_extrato_desconhecido(self):
+        self.assertEqual(self.client.get("/extratos/nada").status_code, 404)
+
+    def test_tema_nao_redireciona_para_outro_site(self):
+        for destino in ("//site.com", "https://site.com", "/\\site.com"):
+            resposta = self.client.post(
+                "/tema/alternar", data={"csrf_token": self.token, "next": destino})
+            self.assertEqual(resposta.headers["Location"], "/")
 
 
 class TesteCSVExport(unittest.TestCase):
     """Verifica exportação CSV com proteção contra fórmulas."""
 
     def setUp(self):
-        self.app = create_app({
-            "TESTING": True,
-            "DATABASE": BANCO_TESTE,
-        })
+        self.app = app
 
     def test_protege_prefixos_formula(self):
         for prefixo in ("=", "+", "-", "@"):
@@ -175,48 +196,12 @@ class TesteCSVExport(unittest.TestCase):
         self.assertEqual(proteger_celula_csv("Salário mensal"), "Salário mensal")
         self.assertEqual(proteger_celula_csv(""), "")
 
-    def test_exportacao_protege_campos_textuais_no_banco_temporario(self):
-        with tempfile.TemporaryDirectory() as diretorio:
-            caminho_db = os.path.join(diretorio, "test.sqlite")
-            app = create_app({
-                "TESTING": True,
-                "DATABASE": caminho_db,
-            })
-            with app.app_context():
-                banco.init_db()
-                banco.inserir("investimentos", {
-                    "valor": "12.50",
-                    "categoria": "\t=1+1",
-                    "ativo": "  +CMD",
-                    "criado_em": "\x00@date",
-                })
-                banco.inserir("metas", {
-                    "nome": "\r\n-1+1",
-                    "valor_total": "20.00",
-                    "tipo": "Viagem",
-                    "criado_em": "2026-01-01 10:00:00",
-                })
-
-            resposta = app.test_client().get("/exportar/csv")
-            conteudo = resposta.get_data(as_text=True).lstrip("\ufeff")
-            linhas = list(csv.reader(io.StringIO(conteudo), delimiter=";"))
-
-            self.assertEqual(linhas[1], [
-                "investimento", "'  +CMD", "'\t=1+1", "12,50", "'\x00@date",
-            ])
-            self.assertEqual(linhas[2], [
-                "meta", "'\r\n-1+1", "Viagem", "20,00", "2026-01-01 10:00:00",
-            ])
-
 
 class TesteAcessibilidadeFrontend(unittest.TestCase):
     """Verifica acessibilidade básica das páginas."""
 
     def setUp(self):
-        self.app = create_app({
-            "TESTING": True,
-            "DATABASE": BANCO_TESTE,
-        })
+        self.app = app
         self.client = self.app.test_client()
 
     def test_css_sem_erros_visiveis(self):

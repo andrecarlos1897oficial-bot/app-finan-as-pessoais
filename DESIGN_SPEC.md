@@ -368,7 +368,7 @@ Abre com efeito de folha suspensa (bottom sheet) sobreposta ao dashboard escurec
 2. **Card do Usuário:**
    - Avatar circular em destaque com anel externo duplo em azul-petróleo (`border: 2px solid var(--color-teal-primary)`).
    - Nome: `André Carlos Silva` (18px, seminegrito).
-   - E-mail: `carlos.silva.melo.and@gmail.com` (13px, `color: var(--color-text-muted)`).
+   - E-mail: `usuario@exemplo.com` (13px, `color: var(--color-text-muted)`).
 3. **Botão Oficial "Entrar com o Google":**
    - Segue rigidamente o Google Identity Branding Guidelines:
      - Logo oficial colorido do Google (SVG com as 4 cores oficiais: Azul `#4285F4`, Vermelho `#EA4335`, Amarelo `#FBBC05`, Verde `#34A853`).

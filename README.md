@@ -1,32 +1,38 @@
 # Minhas Finanças — Controle Financeiro Pessoal
 
 Aplicação local de controle financeiro: Flask + SQLite no back-end, HTML5/CSS3/JS puro
-no front-end (sem framework, sem build step). Interface mobile-first, tema escuro
-grafite com acentos azul-petróleo.
+no front-end (sem framework, sem build step). Interface mobile-first, com tema claro e escuro.
 
-## Plano de implementação (o que foi feito e por quê)
+## Como o código está organizado
 
-1. **Persistência real**: SQLite criado na inicialização, com camada de acesso isolada
-   em `db.py`. Nenhum dado fica só em memória.
-2. **Valores em `Decimal` no servidor**: o formulário envia texto; o servidor converte,
-   valida faixas e grava. O dashboard recalcula totais e percentuais a partir do banco.
-3. **CSRF + sanitização**: token por sessão em todo POST, texto normalizado e limitado,
-   categorias validadas contra listas fixas (whitelist).
-4. **Design dark grafite/petróleo**: tokens em `static/style.css`, layout de 360–430 px
-   centralizado no desktop, barra inferior fixa com ação central destacada.
-5. **Gráfico de rosca e mini barras**: SVG gerado no template a partir dos percentuais
-   calculados no servidor; nada de biblioteca de gráficos.
-6. **Revisão**: QA e Cibersegurança revisam antes da entrega (ver seção Pendências).
+| Arquivo | O que faz |
+| --- | --- |
+| `app.py` | As rotas: cada função é uma página do site. |
+| `db.py` | Tudo que fala com o banco SQLite. |
+| `utils.py` | Valida o que foi digitado, formata valores e datas, faz as somas. |
+| `categorias.py` | Listas de categorias e os cinco módulos do hexágono. |
+| `templates/` | As páginas HTML. |
+| `static/style.css` | O visual. As cores ficam no começo do arquivo. |
+| `static/app.js` | Animação do hexágono e formatação de valor; o app funciona sem ele. |
+
+O caminho de uma página: a rota em `app.py` busca os dados com `db.py`, prepara os
+textos com `utils.py` e envia tudo para um arquivo de `templates/`.
+
+**Criar uma categoria:** escreva o nome na lista certa de `categorias.py`.
+
+**Mudar a cor de um módulo:** altere as variáveis `--hex-...` no começo do `style.css`.
+No HTML, a classe `cor-entradas` (ou `cor-saidas`, `cor-metas`...) aplica a cor.
 
 ## Como rodar
 
 ```bash
-cd C:\Users\andre\OpenBot\Shared\financas-pessoais
-pip install flask
+pip install -r requirements.txt
 python app.py
 ```
 
-Abra <https://app-finan-as-pessoais.onrender.com>
+Rode os comandos dentro da pasta do projeto e abra <http://127.0.0.1:5001>.
+
+Versão publicada: <https://app-finan-as-pessoais.onrender.com>
 
 Variáveis de ambiente opcionais:
 
@@ -41,51 +47,12 @@ Variáveis de ambiente opcionais:
 ## Testes
 
 ```bash
-python -m unittest discover -v
+python -m unittest discover -s tests -v
 ```
 
-35 testes cobrem rotas, criação de cada tipo de lançamento, dashboard com dados,
-valores inválidos, categoria fora da lista, CSRF, cálculo dos percentuais, exportação
-CSV, configurações, perfil e ausência de JavaScript inline.
-
-## Estrutura
-
-```
-financas-pessoais/
-├── app.py                  # rotas, validação, agregações e headers de segurança
-├── db.py                   # schema SQLite e acesso a dados
-├── templates/
-│   ├── base.html           # layout, navegação inferior, avisos
-│   ├── dashboard.html      # resumo, rosca SVG, mini barras
-│   ├── adicionar.html      # grade de ações
-│   ├── receitas_nova.html
-│   ├── despesas_nova.html
-│   ├── investimentos_novo.html
-│   ├── metas_nova.html
-│   ├── orcamentos_novo.html
-│   ├── perfil.html
-│   ├── configuracoes.html
-│   ├── google_pendente.html
-│   └── erro.html
-├── static/
-│   ├── style.css
-│   └── app.js              # formatação de valor, aviso, animação; o app roda sem ele
-├── tests/test_app.py
-└── README.md
-```
-
-## Regra do gráfico de rosca
-
-Os seis segmentos não contam o mesmo valor duas vezes:
-
-- **Salário** e **Freelance**: receitas dessas duas categorias.
-- **Receitas**: todas as demais entradas do período.
-- **Despesas**: soma das saídas do período.
-- **Metas**: soma do valor total das metas criadas no período.
-- **Reservas**: soma dos aportes de investimento no período.
-
-O percentual de cada segmento é calculado sobre a soma dos seis. A alternância
-Anual/Mensal recarrega a página com `?periodo=anual|mensal`, então o estado fica na URL.
+33 testes cobrem as páginas, a criação de cada tipo de lançamento, valores inválidos,
+categoria fora da lista, CSRF, contas do comparativo e exportação CSV. Eles usam um
+banco temporário e não mexem nos seus dados.
 
 ## Segurança
 
@@ -93,10 +60,13 @@ Anual/Mensal recarrega a página com `?periodo=anual|mensal`, então o estado fi
 - Sessão com cookie `HttpOnly` e `SameSite=Lax`.
 - CSRF em todos os formulários POST, comparado com `secrets.compare_digest`.
 - CSP `script-src 'self'` (sem `unsafe-inline` para scripts); `style-src` aceita
-  `unsafe-inline` porque o SVG usa cores e larguras inline calculadas no servidor.
-- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`,
+  `unsafe-inline` porque as barras usam larguras inline calculadas no servidor.
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy`,
   `Permissions-Policy`.
 - Sem segredo no repositório; `instance/` guarda banco e chave local.
+- Só responde a `127.0.0.1` e `localhost` (outros em `FINANCAS_HOSTS`, separados por espaço).
+- Senha opcional em `FINANCAS_SENHA`. **Defina-a se publicar o app.** Não há limite de
+  tentativas, então use uma senha longa.
 
 ## Limitações conhecidas (honestas)
 
@@ -105,7 +75,7 @@ Anual/Mensal recarrega a página com `?periodo=anual|mensal`, então o estado fi
 - **Exportação PDF pendente**: o botão está desabilitado na interface e a rota
   `/exportar/pdf` responde `501` com mensagem clara. Só o CSV funciona de verdade.
 - **Notificações**: a preferência é salva, mas nenhum aviso é enviado.
-- **Tema claro**: existe como preferência e paleta básica; o foco do design é o escuro.
+- **Tema**: claro é o padrão; o escuro é ativado no botão do topo ou em Configurações.
 - **Sem autenticação real**: o app é local e de usuário único; o "perfil" é apenas
   um nome e e-mail salvos. Não use em rede pública sem adicionar autenticação.
 - **Sem multi-moeda**: apenas BRL.

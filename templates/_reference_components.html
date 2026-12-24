@@ -6,7 +6,7 @@
     <div class="formulario-cabecalho-titulo">
       <h1 class="titulo-pagina">{{ title }}</h1>
     </div>
-    <button class="botao-salvar" type="submit">salvar</button>
+    <span class="formulario-cabecalho-fim" aria-hidden="true"></span>
   </section>
 {% endmacro %}
 
@@ -106,4 +106,80 @@
     <input type="search" data-category-search autocomplete="off" placeholder="{{ label }}">
   </label>
   <p class="category-empty" data-category-empty role="status" hidden>Nenhuma categoria encontrada.</p>
+{% endmacro %}
+
+{# Campo de dinheiro. "nome" é o name do input que o servidor vai ler. #}
+{% macro campo_valor(nome, rotulo, ajuda, valor) %}
+  <div class="campo-valor">
+    <label for="{{ nome }}">{{ rotulo }}</label>
+    <div class="valor-linha">
+      <span class="valor-prefixo" aria-hidden="true">R$</span>
+      <input id="{{ nome }}" name="{{ nome }}" type="text" inputmode="decimal" autocomplete="off"
+             placeholder="0,00" maxlength="20" required aria-describedby="ajuda-valor"
+             value="{{ valor }}">
+    </div>
+    <p class="ajuda" id="ajuda-valor">{{ ajuda }}</p>
+  </div>
+{% endmacro %}
+
+{# Busca + botões de categoria. "marcada" é a opção que já vem escolhida. #}
+{% macro grade_categorias(nome, titulo, opcoes, marcada) %}
+  <fieldset class="grupo">
+    <legend>{{ titulo }}</legend>
+    {{ category_search('Buscar na lista') }}
+    <div class="grade-categorias">
+      {% for opcao in opcoes %}
+        <label class="opcao">
+          <input type="radio" name="{{ nome }}" value="{{ opcao }}" required
+                 {% if marcada == opcao %}checked{% endif %}>
+          {{ category_icon(opcao) }}
+          <span>{{ opcao }}</span>
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
+{# Botões Mensal / Anual. #}
+{% macro alternador(periodo, link_mensal, link_anual) %}
+  <div class="alternador" role="group" aria-label="Período">
+    <a href="{{ link_mensal }}" {% if periodo == 'mensal' %}class="ativo" aria-current="true"{% endif %}>Mensal</a>
+    <a href="{{ link_anual }}" {% if periodo == 'anual' %}class="ativo" aria-current="true"{% endif %}>Anual</a>
+  </div>
+{% endmacro %}
+
+{# Barras Entradas x Saídas #}
+{% macro comparativo(barras) %}
+  <div class="balance-bars">
+    {% for barra in barras %}
+      <div class="cor-{{ barra.id }}">
+        <div class="balance-row-meta">
+          <span>{{ barra.rotulo }}</span>
+          <strong>{{ barra.valor }}</strong>
+        </div>
+        <div class="balance-track">
+          <span class="balance-fill" style="width: {{ barra.largura }}%"></span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{# Lista de lançamentos. Com etiqueta=True mostra também "Entrada", "Saída"... #}
+{% macro lista_itens(itens, etiqueta=False) %}
+  <ul class="lista-extrato">
+    {% for item in itens %}
+      <li class="item-extrato cor-{{ item.modulo }}">
+        <div class="item-extrato-info">
+          <span class="item-extrato-categoria">{{ item.titulo }}</span>
+          {% if item.subtitulo %}<span class="item-extrato-tipo">{{ item.subtitulo }}</span>{% endif %}
+          <span class="item-extrato-data">
+            {% if etiqueta %}<span class="mov-tag">{{ item.etiqueta }}</span>{% endif %}
+            {{ item.data }}
+          </span>
+        </div>
+        <strong class="item-extrato-valor">{{ item.valor }}</strong>
+      </li>
+    {% endfor %}
+  </ul>
 {% endmacro %}

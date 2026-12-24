@@ -1,69 +1,55 @@
 {% extends "base.html" %}
-{% block titulo %}{{ titulo }} · {{ app_nome }}{% endblock %}
+{% block titulo %}{{ modulo.titulo }} · {{ app_nome }}{% endblock %}
+{% from "_reference_components.html" import alternador, lista_itens %}
+
+{% block head %}
+  {% if carteira %}<meta http-equiv="refresh" content="900">{% endif %}
+{% endblock %}
 
 {% block conteudo %}
-<section class="cartao" aria-labelledby="titulo-extrato">
-  <div class="cartao-topo">
-    <div>
-      <h2 id="titulo-extrato" class="cartao-titulo">{{ titulo }}</h2>
-      <p class="cartao-subtitulo">
-        {% if periodo == 'anual' %}Período: Ano {{ agora.year }}{% else %}Período: {{ agora.strftime('%m/%Y') }}{% endif %}
-      </p>
+<div class="funcao-topo-nav">
+  <a class="funcao-voltar" href="{{ url_for('dashboard', periodo=periodo) }}">
+    <span aria-hidden="true">←</span> Painel
+  </a>
+  {{ alternador(periodo,
+                url_for('extratos', tipo=modulo.tipo, periodo='mensal'),
+                url_for('extratos', tipo=modulo.tipo, periodo='anual')) }}
+</div>
+
+<section class="cartao funcao-cartao cor-{{ modulo.id }}" aria-labelledby="titulo-extrato">
+  <header class="funcao-hero">
+    <div class="funcao-hero-id">
+      <span class="funcao-badge" aria-hidden="true">{{ modulo.numero }}</span>
+      <div>
+        <h1 id="titulo-extrato" class="funcao-titulo">{{ modulo.titulo }}</h1>
+        <p class="cartao-subtitulo">{{ modulo.subtitulo }}</p>
+      </div>
     </div>
-    <div class="alternador" role="group" aria-label="Período do extrato">
-      <a href="{{ url_for('extratos', tipo=tipo, periodo='anual') }}"
-         {% if periodo == 'anual' %}class="ativo" aria-current="true"{% endif %}>Anual</a>
-      <a href="{{ url_for('extratos', tipo=tipo, periodo='mensal') }}"
-         {% if periodo == 'mensal' %}class="ativo" aria-current="true"{% endif %}>Mensal</a>
+    <a class="btn-primary" href="{{ url_for(modulo.rota_novo) }}">
+      <span aria-hidden="true">+</span> {{ modulo.rotulo_novo }}
+    </a>
+  </header>
+
+  <div class="extrato-resumo">
+    <div class="extrato-total">
+      <span>Total de {{ texto_periodo }}</span>
+      <strong>{{ total }}</strong>
+    </div>
+    <div class="extrato-count">
+      <strong>{{ itens|length }}</strong>
+      <span>lançamento{{ 's' if itens|length != 1 }}</span>
     </div>
   </div>
 
-  {% if itens %}
-    <div class="extrato-resumo">
-      <div class="extrato-total">
-        <span>Total:</span>
-        <strong>{{ total_texto }}</strong>
-      </div>
-      <div class="extrato-count">
-        <span>{{ itens|length }} lançamento{{ 's' if itens|length != 1 }}</span>
-      </div>
-    </div>
-
-    <ul class="lista-extrato">
-      {% for item in itens %}
-        <li class="item-extrato">
-          <div class="item-extrato-info">
-            {% if tipo == 'metas' %}
-              <span class="item-extrato-categoria">Meta</span>
-              <span class="item-extrato-nome">{{ item.nome }}</span>
-              <span class="item-extrato-tipo">{{ item.tipo }}</span>
-            {% elif tipo == 'reservas' %}
-              <span class="item-extrato-categoria">{{ item.categoria }}</span>
-              {% if item.ativo %}
-                <span class="item-extrato-ativo">{{ item.ativo }}</span>
-              {% endif %}
-            {% else %}
-              <span class="item-extrato-categoria">{{ item.categoria }}</span>
-            {% endif %}
-            <span class="item-extrato-data">{{ item.criado_em[:10] if item.criado_em else '—' }}</span>
-          </div>
-          <div class="item-extrato-valor">
-            {{ formatar_brl(item.valor if tipo != 'metas' else item.valor_total) }}
-          </div>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <div class="vazio">
-      <p>Nenhum lançamento encontrado neste período.</p>
-      <a class="botao" href="{{ url_for('dashboard') }}">Voltar ao dashboard</a>
-    </div>
+  {% if carteira is not none %}
+    {% include "_carteira.html" %}
+    <h2 class="relatorio-lista-titulo">Lançamentos</h2>
   {% endif %}
 
-  <div class="extrato-acoes">
-    <a class="botao-secundario" href="{{ url_for('dashboard') }}">
-      ← Voltar ao dashboard
-    </a>
-  </div>
+  {% if itens %}
+    {{ lista_itens(itens) }}
+  {% else %}
+    <p class="vazio">Ainda não há registros em {{ modulo.titulo|lower }} neste período.</p>
+  {% endif %}
 </section>
 {% endblock %}
