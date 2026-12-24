@@ -17,4 +17,4 @@ secret_key.txt
 *firebase-adminsdk*.json
 serviceAccount*.json
 service-account*.json
-client_secret*.json
+demo_*.sqlite

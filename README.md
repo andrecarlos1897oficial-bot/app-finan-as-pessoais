@@ -70,12 +70,13 @@ banco temporário e não mexem nos seus dados.
   exige `FINANCAS_SECRET_KEY` (mínimo de 32 caracteres). O login vale 12 horas. Cinco erros bloqueiam por 5 minutos (em cada servidor),
   então use uma senha longa.
 
-## Entrar com o Google (opcional)
+## Testar sem login
 
-Crie um cliente OAuth do tipo "Aplicativo da Web" no Google Cloud, com o URI de redirecionamento
-`https://SEU-ENDERECO/entrar/google/retorno`, e defina na Vercel `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET` e `GOOGLE_EMAILS` (e-mails liberados, separados por vírgula). Só esses
-e-mails entram. A senha continua valendo como segunda forma de acesso.
+A tela de entrada tem o botão **Testar sem login**. Cada visitante ganha um espaço vazio e
+separado (arquivo próprio no SQLite ou `demo/<id>` no Firestore), sem acesso aos seus dados,
+ao Perfil ou à Segurança. Limites: 30 lançamentos por teste, 100 testes ao mesmo tempo e
+3 por hora por endereço. O acesso vence em 24 horas; os dados vencidos são apagados quando
+alguém inicia um teste ou pela tarefa diária da Vercel (`/limpar-demo`). Sair apaga na hora.
 
 ## Banco permanente (Firebase)
 

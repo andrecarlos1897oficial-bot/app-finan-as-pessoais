@@ -12,7 +12,6 @@ from app import app
 
 app.config["SENHA"] = ""  # ignora a senha definida no computador
 app.config["FIREBASE"] = ""  # os testes nunca usam o banco real
-app.config["GOOGLE_EMAILS"] = ""
 from utils import proteger_celula_csv
 
 

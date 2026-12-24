@@ -1,16 +1,20 @@
 """Camada de acesso ao banco do app de finanças pessoais.
 
 No computador usa SQLite. Com FIREBASE_CREDENTIALS definida, usa o Firestore
-(db_firebase.py). Tudo que fala SQL vive aqui. As rotas do app.py só chamam estas funções.
+(db_firebase.py). Quem está no modo de teste usa um espaço separado, nunca os seus dados. Tudo que fala SQL vive aqui. As rotas do app.py só chamam estas funções.
 Nível júnior: funções curtas, nomes claros, sem ORM e sem mágica.
 """
 
+import glob
+import os
 import sqlite3
+import time
 
-from flask import current_app, g
+from flask import current_app, g, has_request_context, session
 
 import db_firebase
-from utils import agora
+import demo
+from utils import ErroValidacao, agora
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS receitas (
@@ -78,10 +82,26 @@ COLUNAS = {
 }
 
 
+def demo_atual():
+    """Identificador do visitante em teste, ou None para o uso normal."""
+    if has_request_context():
+        return session.get("demo")
+    return None
+
+
+def arquivo_demo(demo_id):
+    """No SQLite cada visitante tem o seu próprio arquivo."""
+    pasta = os.path.dirname(current_app.config["DATABASE"]) or "."
+    return os.path.join(pasta, f"demo_{demo_id}.sqlite")
+
+
 def get_db():
     """Abre (uma vez por requisição) a conexão com o banco."""
     if "db" not in g:
-        g.db = sqlite3.connect(current_app.config["DATABASE"])
+        caminho = current_app.config["DATABASE"]
+        if demo_atual():
+            caminho = arquivo_demo(demo_atual())
+        g.db = sqlite3.connect(caminho)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
@@ -118,9 +138,13 @@ def inserir(tabela, dados):
     if tabela not in COLUNAS:
         raise ValueError("Tabela desconhecida: %s" % tabela)
 
+    if demo_atual() and sum(len(listar(t)) for t in COLUNAS) >= demo.MAXIMO_DE_LANCAMENTOS:
+        raise ErroValidacao(
+            f"No modo de teste o limite é de {demo.MAXIMO_DE_LANCAMENTOS} lançamentos.")
+
     colunas = [c for c in COLUNAS[tabela] if c in dados]
     if usa_firebase():
-        return db_firebase.inserir(tabela, {c: dados[c] for c in colunas})
+        return db_firebase.inserir(tabela, {c: dados[c] for c in colunas}, demo_atual())
 
     sql = "INSERT INTO %s (%s) VALUES (%s)" % (
         tabela,
@@ -138,7 +162,7 @@ def listar(tabela, prefixo_data=None):
     if tabela not in COLUNAS:
         raise ValueError("Tabela desconhecida: %s" % tabela)
     if usa_firebase():
-        return db_firebase.listar(tabela, prefixo_data)
+        return db_firebase.listar(tabela, prefixo_data, demo_atual())
 
     sql = "SELECT * FROM %s" % tabela
     parametros = []
@@ -152,7 +176,7 @@ def listar(tabela, prefixo_data=None):
 def obter_cotacao(ticker):
     """Última cotação salva do ticker, ou None."""
     if usa_firebase():
-        return db_firebase.obter_cotacao(ticker)
+        return db_firebase.obter_cotacao(ticker, demo_atual())
     return get_db().execute(
         "SELECT dados, salvo_em FROM cotacoes WHERE ticker = ?", (ticker,)
     ).fetchone()
@@ -160,13 +184,47 @@ def obter_cotacao(ticker):
 
 def salvar_cotacao(ticker, dados, salvo_em):
     if usa_firebase():
-        return db_firebase.salvar_cotacao(ticker, dados, salvo_em)
+        return db_firebase.salvar_cotacao(ticker, dados, salvo_em, demo_atual())
     db = get_db()
     db.execute(
         "INSERT OR REPLACE INTO cotacoes (ticker, dados, salvo_em) VALUES (?, ?, ?)",
         (ticker, dados, salvo_em),
     )
     db.commit()
+
+
+# ---------- Espaços do modo de teste ----------
+
+def criar_demo(demo_id):
+    if usa_firebase():
+        return db_firebase.criar_demo(demo_id, time.time())
+    db = sqlite3.connect(arquivo_demo(demo_id))
+    db.executescript(ESQUEMA)
+    db.close()
+
+
+def existe_demo(demo_id):
+    if usa_firebase():
+        return db_firebase.existe_demo(demo_id)
+    return os.path.exists(arquivo_demo(demo_id))
+
+
+def listar_demos():
+    """Identificadores de todos os espaços de teste que existem."""
+    if usa_firebase():
+        return db_firebase.listar_demos()
+    nomes = glob.glob(os.path.join(glob.escape(os.path.dirname(arquivo_demo("x"))), "demo_*.sqlite"))
+    return [os.path.basename(n)[len("demo_"):-len(".sqlite")] for n in nomes]
+
+
+def apagar_demo(demo_id):
+    """Apaga o espaço de teste e tudo o que há nele."""
+    if usa_firebase():
+        return db_firebase.apagar_demo(demo_id)
+    try:
+        os.remove(arquivo_demo(demo_id))
+    except FileNotFoundError:
+        pass
 
 
 def agora_iso():

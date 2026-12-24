@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block titulo %}{{ app_nome }}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}?v=2">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=39">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=40">
   <script src="{{ url_for('static', filename='app.js') }}?v=32" defer></script>
   {% block head %}{% endblock %}
 </head>
@@ -50,6 +50,14 @@
         {% endif %}
       </div>
     </header>
+
+    {% if modo_teste and tela != 'entrar' %}
+      <form class="aviso aviso-teste" method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <span>Modo de teste: tudo é apagado em 24 horas.</span>
+        <button class="botao botao-secundario" type="submit">Sair do teste</button>
+      </form>
+    {% endif %}
 
     {% with mensagens = get_flashed_messages(with_categories=true) %}
       {% if mensagens %}

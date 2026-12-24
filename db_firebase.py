@@ -34,18 +34,25 @@ def cliente():
     return _cliente
 
 
-def inserir(tabela, dados):
+def raiz(demo_id=None):
+    """Onde ficam as coleções: na raiz (você) ou em demo/<id> (visitante)."""
+    if demo_id:
+        return cliente().collection("demo").document(demo_id)
+    return cliente()
+
+
+def inserir(tabela, dados, demo_id=None):
     """Grava um registro e devolve o id criado."""
-    documento = cliente().collection(tabela).document()
+    documento = raiz(demo_id).collection(tabela).document()
     documento.set(dados)
     return documento.id
 
 
-def listar(tabela, prefixo_data=None):
+def listar(tabela, prefixo_data=None, demo_id=None):
     """Mais novos primeiro. O prefixo é 'AAAA' ou 'AAAA-MM'."""
     from google.cloud.firestore_v1.base_query import FieldFilter
 
-    consulta = cliente().collection(tabela)
+    consulta = raiz(demo_id).collection(tabela)
     if prefixo_data:
         # "~" vem depois de números, traços e dois-pontos: pega tudo do período
         consulta = consulta.where(filter=FieldFilter("criado_em", ">=", prefixo_data))
@@ -54,11 +61,30 @@ def listar(tabela, prefixo_data=None):
     return [documento.to_dict() for documento in consulta.stream()]
 
 
-def obter_cotacao(ticker):
-    documento = cliente().collection("cotacoes").document(ticker).get()
+def obter_cotacao(ticker, demo_id=None):
+    documento = raiz(demo_id).collection("cotacoes").document(ticker).get()
     return documento.to_dict() if documento.exists else None
 
 
-def salvar_cotacao(ticker, dados, salvo_em):
-    cliente().collection("cotacoes").document(ticker).set(
+def salvar_cotacao(ticker, dados, salvo_em, demo_id=None):
+    raiz(demo_id).collection("cotacoes").document(ticker).set(
         {"dados": dados, "salvo_em": salvo_em})
+
+
+# ---------- Espaços do modo de teste ----------
+
+def criar_demo(demo_id, criado_em):
+    raiz(demo_id).set({"criado_em": criado_em})
+
+
+def existe_demo(demo_id):
+    return raiz(demo_id).get().exists
+
+
+def listar_demos():
+    return [documento.id for documento in cliente().collection("demo").list_documents()]
+
+
+def apagar_demo(demo_id):
+    """recursive_delete apaga o documento e as coleções dentro dele."""
+    cliente().recursive_delete(raiz(demo_id))

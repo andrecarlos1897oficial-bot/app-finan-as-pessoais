@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "crons": [{ "path": "/limpar-demo", "schedule": "0 6 * * *" }],
   "builds": [
     {
       "src": "app.py",

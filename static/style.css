@@ -1741,6 +1741,8 @@ a.relatorio-kpi:hover { border-color: var(--cor); }
 /* ---------- Tela de entrar ---------- */
 .login { max-width: 380px; margin: 8vh auto 0; text-align: center; }
 .login img { margin: 0 auto 8px; }
+.login-teste { margin-top: 16px; }
+.aviso-teste { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 /* ---------- Pequenos ajustes ---------- */
 .formulario-cabecalho {

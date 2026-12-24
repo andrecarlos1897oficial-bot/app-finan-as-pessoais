@@ -26,7 +26,7 @@ from flask import (
 
 import db as banco
 import db_firebase
-import login_google
+import demo
 from cotacoes import montar_carteira
 from categorias import (
     CATEGORIAS_DESPESA, CATEGORIAS_INVESTIMENTO, CATEGORIAS_ORCAMENTO,
@@ -77,14 +77,11 @@ app.config["DATABASE"] = os.environ.get(
 )
 # Banco permanente: ligado quando existe a chave do Firebase
 app.config["FIREBASE"] = os.environ.get("FIREBASE_CREDENTIALS", "")
-# Entrar com o Google (opcional)
-for nome in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_EMAILS"):
-    app.config[nome] = os.environ.get(nome, "")
 # Os testes desligam isto para não acessar a internet
 app.config["COTACOES"] = True
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)  # vida do cookie
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=24)  # vida do cookie
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # formulários de até 64 KB
 # Na internet a senha é obrigatória; no computador ela é opcional.
 app.config["NA_INTERNET"] = bool(os.environ.get("VERCEL"))
@@ -101,7 +98,6 @@ else:
     app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost"] + extras.split()
 
 banco.init_app(app)
-login_google.iniciar(app)
 with app.app_context():
     banco.init_db()
 
@@ -171,24 +167,49 @@ def esta_logado():
     """O prazo conta da entrada e não se renova, mesmo com o app em uso."""
     if session.get("login") != marca_da_senha():
         return False
-    # Quem entrou pelo Google perde o acesso se o e-mail sair da lista
-    email = session.get("google")
-    if email and email not in login_google.emails_liberados(app.config):
-        return False
     return time.time() - session.get("entrou_em", 0) < DURACAO_DO_LOGIN
+
+
+# Únicas páginas abertas sem login e sem estar em teste
+ROTAS_PUBLICAS = ("entrar", "iniciar_teste", "limpar_testes", "static")
+# O que o visitante em teste pode usar. O que não está aqui é negado.
+ROTAS_DO_TESTE = (
+    "dashboard", "relatorios", "extratos", "adicionar", "nova_receita", "nova_despesa",
+    "novo_investimento", "nova_meta", "novo_orcamento", "configuracoes",
+    "alternar_tema", "exportar_csv", "exportar_pdf", "logout",
+)
+
+
+def em_teste():
+    """Visitante com um espaço de teste que ainda existe e não venceu."""
+    demo_id = session.get("demo")
+    return bool(demo_id) and not demo.vencido(demo_id) and banco.existe_demo(demo_id)
 
 
 @app.before_request
 def exigir_login():
-    """Com FINANCAS_SENHA definida, só a tela de entrar fica aberta."""
+    """Com FINANCAS_SENHA definida, só entra quem tem a senha ou está em teste."""
     # Endereço recusado (TRUSTED_HOSTS): deixa o Flask responder com o erro 400
     if getattr(request.routing_exception, "code", None) == 400:
         return None
-    if not app.config["SENHA"] or request.endpoint in ("entrar", "entrar_google", "google_retorno", "static"):
+    if not app.config["SENHA"] or request.endpoint in ROTAS_PUBLICAS:
         return None
     if esta_logado():
         return None
+    if em_teste():
+        if request.endpoint in ROTAS_DO_TESTE or request.endpoint is None:
+            return None
+        flash("Essa área não está disponível no modo de teste.", "erro")
+        return redirect(url_for("dashboard"))
+    session.pop("demo", None)
     return redirect(url_for("entrar"))
+
+
+def endereco_do_visitante():
+    """Na Vercel o endereço vem no cabeçalho X-Real-IP."""
+    if os.environ.get("VERCEL"):
+        return request.headers.get("X-Real-IP", request.remote_addr)
+    return request.remote_addr
 
 
 @app.route("/entrar", methods=["GET", "POST"])
@@ -197,10 +218,7 @@ def entrar():
         return redirect(url_for("dashboard"))
 
     if request.method == "POST":
-        # Na Vercel o endereço do visitante vem neste cabeçalho
-        quem = request.remote_addr
-        if os.environ.get("VERCEL"):
-            quem = request.headers.get("X-Real-IP", quem)
+        quem = endereco_do_visitante()
         limite = time.time() - TEMPO_DE_BLOQUEIO
         erros = [hora for hora in TENTATIVAS.get(quem, []) if hora > limite]
 
@@ -218,49 +236,67 @@ def entrar():
             TENTATIVAS[quem] = erros + [time.time()]
             flash("Senha incorreta.", "erro")
 
-    return render_template(
-        "entrar.html", tela="entrar", com_google=login_google.ativo(app.config))
+    return render_template("entrar.html", tela="entrar")
 
 
-def abrir_sessao(email_google=""):
-    """Começa uma sessão nova depois que a pessoa provou quem é."""
+def abrir_sessao():
+    """Começa uma sessão nova depois que a pessoa digitou a senha certa."""
     session.clear()
     session.permanent = True
     session["login"] = marca_da_senha()
     session["entrou_em"] = time.time()
-    if email_google:
-        session["google"] = email_google
     return redirect(url_for("dashboard"))
 
 
-@app.route("/entrar/google")
-def entrar_google():
-    if not login_google.ativo(app.config):
-        abort(404)
-    endereco = url_for(
-        "google_retorno", _external=True,
-        _scheme="https" if app.config["NA_INTERNET"] else "http")
-    return login_google.oauth.google.authorize_redirect(endereco, prompt="select_account")
+# ---------- Modo de teste ----------
+
+TESTES_CRIADOS = {}  # endereço -> horários em que começou um teste
+ULTIMA_LIMPEZA = {"hora": 0}
+INTERVALO_DA_LIMPEZA = 10 * 60  # segundos
 
 
-@app.route("/entrar/google/retorno")
-def google_retorno():
-    """O Google volta para cá depois que a pessoa escolhe a conta."""
-    if not login_google.ativo(app.config):
-        abort(404)
-    try:
-        # Confere o "state", troca o código e valida a assinatura do Google
-        token = login_google.oauth.google.authorize_access_token()
-    except Exception as erro:  # qualquer falha aqui significa: não entra
-        app.logger.warning("Login com Google falhou: %s", type(erro).__name__)
-        flash("Não foi possível entrar com o Google. Tente de novo.", "erro")
+def limpar_demos():
+    """Apaga os testes vencidos. No máximo uma vez a cada 10 minutos."""
+    if time.time() - ULTIMA_LIMPEZA["hora"] < INTERVALO_DA_LIMPEZA:
+        return
+    ULTIMA_LIMPEZA["hora"] = time.time()
+    for demo_id in banco.listar_demos():
+        if demo.vencido(demo_id):
+            banco.apagar_demo(demo_id)
+
+
+@app.route("/demo", methods=["POST"])
+def iniciar_teste():
+    if not app.config["SENHA"] or esta_logado():
+        return redirect(url_for("dashboard"))
+    limpar_demos()
+
+    quem = endereco_do_visitante()
+    uma_hora_atras = time.time() - 60 * 60
+    for endereco in list(TESTES_CRIADOS):
+        if TESTES_CRIADOS[endereco][-1] <= uma_hora_atras:
+            del TESTES_CRIADOS[endereco]
+    recentes = [h for h in TESTES_CRIADOS.get(quem, []) if h > uma_hora_atras]
+    ativos = [i for i in banco.listar_demos() if not demo.vencido(i)]
+
+    if len(recentes) >= demo.MAXIMO_POR_ENDERECO or len(ativos) >= demo.MAXIMO_DE_VISITANTES:
+        flash("Muitos testes abertos agora. Tente mais tarde.", "erro")
         return redirect(url_for("entrar"))
 
-    email = login_google.email_do_token(token, app.config)
-    if not email:
-        flash("Esta conta do Google não tem acesso ao app.", "erro")
-        return redirect(url_for("entrar"))
-    return abrir_sessao(email)
+    TESTES_CRIADOS[quem] = recentes + [time.time()]
+    demo_id = demo.novo_id()
+    banco.criar_demo(demo_id)
+    session.clear()
+    session.permanent = True
+    session["demo"] = demo_id
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/limpar-demo")
+def limpar_testes():
+    """Chamada uma vez por dia pela Vercel. Só apaga o que já venceu."""
+    limpar_demos()
+    return "ok", 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 
 # ---------- Preferências ----------
@@ -295,6 +331,7 @@ def variaveis_dos_templates():
         "csrf_token": session.get("csrf_token", ""),
         "data_hora": agora().strftime("%d/%m/%Y %H:%M"),
         "tema_atual": ler_preferencia("tema"),
+        "modo_teste": bool(session.get("demo")),
     }
 
 
@@ -622,12 +659,16 @@ def seguranca():
         tem_senha=bool(app.config["SENHA"]),
         chave_fixa=bool(os.environ.get("FINANCAS_SECRET_KEY")),
         banco_permanente=bool(app.config["FIREBASE"]),
-        com_google=login_google.ativo(app.config),
     )
 
 
 @app.route("/perfil/logout", methods=["POST"])
 def logout():
+    demo_id = session.get("demo")
+    if demo_id:
+        # Sair do teste apaga os dados na hora
+        banco.fechar_db()
+        banco.apagar_demo(demo_id)
     session.clear()
     flash("Você saiu da conta.", "sucesso")
     return redirect(url_for("entrar" if app.config["SENHA"] else "perfil"))
