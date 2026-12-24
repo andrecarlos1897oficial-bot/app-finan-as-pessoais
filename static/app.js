@@ -204,15 +204,4 @@
       }
     });
   }
-
-  // 7. Menu radial: a tecla Esc fecha e devolve o foco ao botão
-  var menuRadial = document.querySelector("[data-menu-radial]");
-  if (menuRadial) {
-    menuRadial.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && menuRadial.open) {
-        menuRadial.open = false;
-        menuRadial.querySelector("summary").focus();
-      }
-    });
-  }
 })();

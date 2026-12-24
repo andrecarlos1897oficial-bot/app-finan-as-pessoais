@@ -6,7 +6,7 @@
 {% set valores = valores if valores is defined else request.form %}
 <form class="cartao formulario cor-entradas" method="post" action="{{ acao or url_for('nova_receita') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ form_header('Editar receita' if acao else 'Nova receita', voltar or url_for('adicionar')) }}
+  {{ form_header('Editar receita' if acao else 'Nova receita', voltar or url_for('extratos', tipo='receitas')) }}
 
   {{ campo_valor('valor', 'Valor da receita', 'Use vírgula para os centavos, por exemplo 1500,00.',
                  valores.get('valor', '')) }}

@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Painel Financeiro · {{ app_nome }}{% endblock %}
 
-{% from "_reference_components.html" import alternador %}
-
 {% block classe_corpo %}tela-vidro{% endblock %}
 
 {% block conteudo %}
@@ -20,9 +18,6 @@
   <div>
     <h1 id="titulo-fluxo" class="painel-titulo">Resumo de {{ texto_periodo }}</h1>
   </div>
-  {{ alternador(periodo,
-                url_for('dashboard', periodo='mensal'),
-                url_for('dashboard', periodo='anual')) }}
 </section>
 
 <div class="hex-hub-center" data-hex-workspace

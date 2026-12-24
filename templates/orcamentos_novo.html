@@ -6,7 +6,7 @@
 {% set valores = valores if valores is defined else request.form %}
 <form class="cartao formulario cor-orcamentos" method="post" action="{{ acao or url_for('novo_orcamento') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ form_header('Editar orçamento' if acao else 'Novo orçamento', voltar or url_for('adicionar')) }}
+  {{ form_header('Editar orçamento' if acao else 'Novo orçamento', voltar or url_for('extratos', tipo='orcamentos')) }}
 
   <div class="campo">
     <label for="nome">Nome do orçamento</label>

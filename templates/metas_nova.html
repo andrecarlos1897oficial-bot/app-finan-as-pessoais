@@ -6,7 +6,7 @@
 {% set valores = valores if valores is defined else request.form %}
 <form class="cartao formulario cor-metas" method="post" action="{{ acao or url_for('nova_meta') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ form_header('Editar meta' if acao else 'Nova meta', voltar or url_for('adicionar')) }}
+  {{ form_header('Editar meta' if acao else 'Nova meta', voltar or url_for('extratos', tipo='metas')) }}
 
   <div class="campo">
     <label for="nome">Nome da meta</label>

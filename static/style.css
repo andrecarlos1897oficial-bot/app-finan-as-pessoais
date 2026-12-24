@@ -1387,196 +1387,6 @@ a.relatorio-kpi:hover {
   color: var(--text-muted);
 }
 
-/* ---------- Menu radial (celular) ----------
-   O botão do centro abre cinco círculos em arco.
-   --raio   distância do centro até cada círculo
-   --angulo posição no arco: -90deg é a esquerda, 0 é o topo, 90deg é a direita */
-.menu-radial {
-  --raio: 130px;
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  height: 112px;
-  z-index: 40;
-  pointer-events: none; /* a área vazia em volta não bloqueia a página */
-}
-
-.radial-centro {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 68px;
-  height: 68px;
-  margin-left: -34px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  border-radius: 50%;
-  border: 5px solid var(--surface-card);
-  background: var(--logo-fundo);
-  box-shadow: var(--shadow-raised);
-  color: #f3e3a0;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.2;
-  list-style: none;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.radial-centro::-webkit-details-marker { display: none; }
-.radial-texto-fechar { display: none; }
-
-/* Menu aberto: o centro cresce e o fundo da página escurece */
-[open] > .radial-centro {
-  width: 112px;
-  height: 112px;
-  margin-left: -56px;
-  border-width: 10px;
-  font-size: 14px;
-}
-
-[open] > .radial-centro img { width: 54px; height: 54px; }
-[open] .radial-texto-abrir { display: none; }
-[open] .radial-texto-fechar { display: inline; }
-
-/* O fundo faz parte do botão, por isso tocar fora também fecha o menu */
-[open] > .radial-centro::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--bg);
-  opacity: 0.9;
-  cursor: default;
-}
-
-/* Meia-lua em volta do centro */
-.radial-arco {
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  bottom: 56px;
-  width: 144px;
-  height: 72px;
-  margin-left: -72px;
-  border: 4px solid var(--surface-card);
-  border-bottom: 0;
-  border-radius: 72px 72px 0 0;
-  background: var(--surface-subtle);
-  box-shadow: var(--shadow-inset);
-}
-
-/* Base em perspectiva, embaixo do centro */
-.radial-base {
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  bottom: -8px;
-  width: 210px;
-  height: 28px;
-  margin-left: -105px;
-  background: linear-gradient(transparent, var(--border-strong));
-  clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%);
-}
-
-.radial-item {
-  position: absolute;
-  left: 50%;
-  bottom: 22px;
-  width: 68px;
-  height: 68px;
-  margin-left: -34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--cor-clara), var(--cor));
-  /* gira, afasta do centro e desgira para o texto ficar reto */
-  transform: rotate(var(--angulo)) translateY(calc(var(--raio) * -1)) rotate(calc(var(--angulo) * -1));
-  animation: radial-abrir 260ms ease-out;
-  pointer-events: auto;
-}
-
-@keyframes radial-abrir {
-  from { opacity: 0; transform: scale(0.4); }
-}
-
-.radial-miolo {
-  width: 56px;
-  height: 56px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  border-radius: 50%;
-  background: var(--surface-card);
-  box-shadow: 2px 3px 6px rgba(5, 8, 15, 0.35);
-  color: var(--text);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.radial-miolo svg { color: var(--cor); }
-
-/* Linha fina do lado de fora. Na página atual ela dá a volta completa. */
-.radial-item::before {
-  content: "";
-  position: absolute;
-  inset: -7px;
-  border: 2px solid var(--cor-clara);
-  border-radius: 50%;
-  clip-path: inset(0 0 50% 0);
-  transform: rotate(var(--angulo));
-}
-
-.radial-item[aria-current="page"]::before { clip-path: none; }
-.radial-item[aria-current="page"] .radial-miolo { font-weight: 800; }
-
-/* Bolinha e seta apontando para o centro */
-.radial-seta {
-  position: absolute;
-  inset: 0;
-  transform: rotate(var(--angulo));
-}
-
-.radial-seta::before,
-.radial-seta::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-}
-
-.radial-seta::before {
-  top: 67px;
-  width: 6px;
-  height: 6px;
-  margin-left: -3px;
-  border-radius: 50%;
-  background: var(--cor);
-}
-
-.radial-seta::after {
-  top: 74px;
-  width: 16px;
-  height: 17px;
-  margin-left: -8px;
-  background: linear-gradient(90deg, var(--cor-clara) 50%, var(--cor) 50%);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-
-/* Posição e cor de cada círculo, da esquerda para a direita:
-   consultar (painel, relatórios), lançar no topo e conta (perfil, ajustes) */
-.radial-painel     { --angulo: -90deg; --cor-clara: #6fd6b0; --cor: #3f86a3; }
-.radial-relatorios { --angulo: -45deg; --cor-clara: #d08fd0; --cor: #8a5fc0; }
-.radial-lancar     { --angulo: 0deg;   --cor-clara: #7fbaf2; --cor: #5f74cc; }
-.radial-perfil     { --angulo: 45deg;  --cor-clara: #9acb32; --cor: #35887a; }
-.radial-ajustes    { --angulo: 90deg;  --cor-clara: #fdd044; --cor: #e8802a; }
-
 /* ---------- Partes que usam a cor do módulo ---------- */
 .hex-ring-seg.is-active { color: var(--cor); }
 
@@ -1790,10 +1600,6 @@ code { overflow-wrap: anywhere; }
     flex: none;
   }
 
-  .menu-radial {
-    display: none;
-  }
-
   .relatorio-kpis {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1830,12 +1636,6 @@ code { overflow-wrap: anywhere; }
   .grade-categorias {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-/* Telas bem estreitas: o arco fica um pouco menor */
-@media (max-width: 350px) {
-  .menu-radial { --raio: 116px; }
-  .radial-seta { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2059,56 +1859,6 @@ code { overflow-wrap: anywhere; }
 .tela-vidro .relatorio-kpi span { color: var(--text-muted); }
 /* A carteira tem várias linhas de texto: cantos menos redondos que a pílula */
 .tela-vidro .item-extrato:not(:has(.item-botao)) { padding: 12px 14px; border-radius: 18px; }
-
-/* ---------- Menu radial em vidro verde-azulado ----------
-   Mesmo visual das telas de categoria. Fica no fim para valer sobre as regras acima. */
-.menu-radial {
-  --menu-fundo: linear-gradient(160deg, #557573 0%, #1f4345 60%, #142e30 100%);
-  --menu-borda: rgba(255, 255, 255, 0.28);
-}
-.menu-radial .radial-item {
-  --cor-clara: #dcebe8;
-  --cor: #6f9592;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid var(--menu-borda);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  animation: menu-sair 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
-}
-.menu-radial .radial-relatorios { animation-delay: 40ms; }
-.menu-radial .radial-lancar { animation-delay: 80ms; }
-.menu-radial .radial-perfil { animation-delay: 120ms; }
-.menu-radial .radial-ajustes { animation-delay: 160ms; }
-
-.menu-radial .radial-miolo {
-  background: var(--menu-fundo);
-  color: #f4faf9;
-  transition: scale 200ms ease;
-}
-.menu-radial .radial-miolo svg { color: #f4faf9; }
-.menu-radial .radial-item:hover .radial-miolo { scale: 1.07; }
-.menu-radial .radial-item:active .radial-miolo { scale: 0.94; }
-
-/* Página atual: círculo branco, como o botão ativo das categorias */
-.menu-radial .radial-item[aria-current="page"] .radial-miolo { background: #ffffff; color: #0f3032; }
-.menu-radial .radial-item[aria-current="page"] .radial-miolo svg { color: #0f3032; }
-
-.menu-radial .radial-centro { border-color: #3a5f60; background: var(--menu-fundo); }
-.menu-radial .radial-arco {
-  border-color: var(--menu-borda);
-  background: rgba(95, 123, 121, 0.45);
-  box-shadow: none;
-}
-.menu-radial .radial-base { background: linear-gradient(transparent, rgba(143, 171, 168, 0.4)); }
-.menu-radial [open] > .radial-centro::before {
-  background: linear-gradient(170deg, #5f7b79 0%, #274b4c 45%, #102426 100%);
-  opacity: 0.92;
-}
-
-/* "scale" multiplica a distância também: os botões saem de dentro do centro */
-@keyframes menu-sair {
-  from { opacity: 0; scale: 0.35; }
-}
 
 /* ---------- Hexágono em vidro verde-azulado ----------
    Só muda as cores e a entrada. Formato, cores dos módulos e toques continuam iguais. */
