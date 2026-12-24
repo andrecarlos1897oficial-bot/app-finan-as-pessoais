@@ -50,8 +50,8 @@ Variáveis de ambiente opcionais:
 python -m unittest discover -s tests -v
 ```
 
-33 testes cobrem as páginas, a criação de cada tipo de lançamento, valores inválidos,
-categoria fora da lista, CSRF, contas do comparativo e exportação CSV. Eles usam um
+Os testes cobrem as páginas, a criação de cada tipo de lançamento, valores inválidos,
+categoria fora da lista, CSRF, contas do comparativo e prazo dos lançamentos. Eles usam um
 banco temporário e não mexem nos seus dados.
 
 ## Segurança
@@ -89,8 +89,6 @@ Nunca salve esse arquivo na pasta do projeto. Sem a variável, o app usa SQLite.
 
 - **Login Google não implementado**: o botão tem a identidade visual e uma página
   explicando o que falta. Não há simulação de login.
-- **Exportação PDF pendente**: o botão está desabilitado na interface e a rota
-  `/exportar/pdf` responde `501` com mensagem clara. Só o CSV funciona de verdade.
 - **Notificações**: a preferência é salva, mas nenhum aviso é enviado.
 - **Tema**: escuro é o padrão; o claro é ativado no botão do topo ou em Configurações.
 - **Sem autenticação real**: o app é local e de usuário único; o "perfil" é apenas
@@ -101,5 +99,5 @@ Nunca salve esse arquivo na pasta do projeto. Sem a variável, o app usa SQLite.
 ## Prazo dos lançamentos
 
 Todo lançamento é apagado 24 horas depois de criado, inclusive os do dono, sem volta.
-Use "Exportar CSV" em Relatórios para guardar uma cópia. O prazo está em
+O app não tem exportação, então anote o que precisar guardar. O prazo está em
 `HORAS_ATE_APAGAR`, no `app.py`.

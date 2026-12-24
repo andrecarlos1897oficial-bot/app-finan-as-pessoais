@@ -12,7 +12,7 @@ os.environ["FINANCAS_DB"] = os.path.join(PASTA_TESTE, "teste.sqlite")
 from app import app
 from utils import (
     escolher_categoria, formatar_data, montar_barras, parse_valor,
-    proteger_celula_csv, somar,
+    somar,
 )
 import db as banco
 
@@ -68,13 +68,9 @@ class TesteRotas(unittest.TestCase):
         resposta = self.client.get("/configuracoes")
         self.assertEqual(resposta.status_code, 200)
 
-    def test_exportar_csv(self):
-        resposta = self.client.get("/exportar/csv")
-        self.assertEqual(resposta.status_code, 200)
-
-    def test_exportar_pdf(self):
-        resposta = self.client.get("/exportar/pdf")
-        self.assertEqual(resposta.status_code, 501)
+    def test_exportacao_nao_existe_mais(self):
+        for endereco in ("/exportar/csv", "/exportar/pdf"):
+            self.assertEqual(self.client.get(endereco).status_code, 404)
 
 
 class TesteValidacao(unittest.TestCase):
@@ -174,29 +170,6 @@ class TesteFormularios(unittest.TestCase):
             resposta = self.client.post(
                 "/tema/alternar", data={"csrf_token": self.token, "next": destino})
             self.assertEqual(resposta.headers["Location"], "/")
-
-
-class TesteCSVExport(unittest.TestCase):
-    """Verifica exportação CSV com proteção contra fórmulas."""
-
-    def setUp(self):
-        self.app = app
-
-    def test_protege_prefixos_formula(self):
-        for prefixo in ("=", "+", "-", "@"):
-            with self.subTest(prefixo=prefixo):
-                texto = prefixo + "1+1"
-                self.assertEqual(proteger_celula_csv(texto), "'" + texto)
-
-    def test_formula_apos_espacos(self):
-        for prefixo in ("  =", "\t+", "\r\n-"):
-            with self.subTest(prefixo=repr(prefixo)):
-                texto = prefixo + "1+1"
-                self.assertEqual(proteger_celula_csv(texto), "'" + texto)
-
-    def test_preserva_texto_comum(self):
-        self.assertEqual(proteger_celula_csv("Salário mensal"), "Salário mensal")
-        self.assertEqual(proteger_celula_csv(""), "")
 
 
 class TesteAcessibilidadeFrontend(unittest.TestCase):

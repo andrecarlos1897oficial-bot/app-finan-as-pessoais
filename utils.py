@@ -18,9 +18,6 @@ FORMATO_MILHAR = re.compile(r"^\d{1,3}(\.\d{3})+(,\d{1,2})?$")  # 1.234,56
 FORMATO_VIRGULA = re.compile(r"^\d{1,9}(,\d{1,2})?$")           # 1234,56
 FORMATO_PONTO = re.compile(r"^\d{1,9}(\.\d{1,2})?$")            # 1234.56
 
-# Texto que uma planilha entenderia como fórmula (começa com = + - ou @)
-FORMULA_CSV = re.compile(r"^[\s\x00-\x1f\x7f]*[=+\-@]")
-
 
 class ErroValidacao(ValueError):
     """Erro com uma mensagem pronta para mostrar ao usuário."""
@@ -105,14 +102,6 @@ def formatar_data(texto):
         return datetime.strptime(texto, "%Y-%m-%d %H:%M:%S").strftime("%d/%m/%Y %H:%M")
     except ValueError:
         return texto  # data em outro formato: mostra como está no banco
-
-
-def proteger_celula_csv(valor):
-    """Coloca um apóstrofo na frente para a planilha não executar fórmulas."""
-    texto = str(valor)
-    if FORMULA_CSV.match(texto):
-        return "'" + texto
-    return texto
 
 
 # ---------- Contas ----------

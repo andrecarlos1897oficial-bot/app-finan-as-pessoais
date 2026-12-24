@@ -9,7 +9,7 @@
   <header class="vidro-topo">
     <a class="vidro-circulo" href="{{ url_for('dashboard', periodo=periodo) }}" aria-label="Voltar ao painel">←</a>
     <h1>Relatórios</h1>
-    <a class="vidro-circulo" href="{{ url_for('exportar_csv') }}" aria-label="Exportar CSV" title="Exportar CSV">↓</a>
+    <span class="vidro-vazio" aria-hidden="true"></span>
   </header>
 
   {{ alternador(periodo,

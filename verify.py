@@ -10,20 +10,6 @@ with client.session_transaction() as sessao:
     csrf = sessao.get('csrf_token', '')
     print('CSRF token in session:', csrf[:16] + '...' if len(csrf) > 16 else csrf)
 
-res = client.get('/exportar/csv')
-print('CSV Content-Type:', res.headers.get('Content-Type'))
-print('CSV Content-Disposition:', res.headers.get('Content-Disposition'))
-text = res.get_data(as_text=True)
-print('CSV starts with BOM:', text[:3] == '\ufeff')
-print('CSV has path traversal (..):', '..' in text)
-print('CSV line count approx:', text.count(chr(13)+chr(10)))
-
-# Check PDF endpoint
-res_pdf = client.get('/exportar/pdf')
-print()
-print('PDF status:', res_pdf.status_code)
-print('PDF body:', res_pdf.get_data(as_text=True)[:100])
-
 # Check headers security on a GET request
 res_home = client.get('/')
 print()

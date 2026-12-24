@@ -9,10 +9,8 @@ Onde fica cada coisa:
 Para rodar: python app.py  ->  http://127.0.0.1:5001
 """
 
-import csv
 import hashlib
 import hmac
-import io
 import os
 import re
 import secrets
@@ -21,7 +19,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from flask import (
-    Flask, Response, abort, flash, redirect, render_template,
+    Flask, abort, flash, redirect, render_template,
     request, session, url_for,
 )
 
@@ -36,7 +34,7 @@ from categorias import (
 from utils import (
     FUSO_BRASILIA, ErroValidacao, agora, escolher_categoria, formatar_brl, formatar_data,
     formatar_decimal, limpar_texto, montar_barras, parse_quantidade, parse_valor,
-    proteger_celula_csv, somar,
+    somar,
 )
 
 # ---------------------------------------------------------------------------
@@ -178,7 +176,7 @@ ROTAS_PUBLICAS = ("entrar", "iniciar_teste", "limpar_testes", "static")
 ROTAS_DO_TESTE = (
     "dashboard", "relatorios", "extratos", "adicionar", "nova_receita", "nova_despesa",
     "novo_investimento", "nova_meta", "novo_orcamento", "configuracoes",
-    "alternar_tema", "exportar_csv", "exportar_pdf", "logout", "editar", "excluir",
+    "alternar_tema", "logout", "editar", "excluir",
 )
 
 
@@ -877,56 +875,6 @@ def alternar_tema():
     if not re.fullmatch(r"/(?!/)[A-Za-z0-9_./?=&%-]*", destino):
         destino = url_for("dashboard")
     return salvar_preferencias(redirect(destino), tema=novo_tema)
-
-
-# ---------------------------------------------------------------------------
-# Exportação
-# ---------------------------------------------------------------------------
-
-@app.route("/exportar/csv")
-def exportar_csv():
-    """Gera uma planilha CSV com todos os registros."""
-    # Cada registro vira: tipo, descrição, categoria, valor e data
-    registros = []
-    for linha in banco.listar("receitas"):
-        registros.append(("receita", "", linha["categoria"], linha["valor"], linha["criado_em"]))
-    for linha in banco.listar("despesas"):
-        registros.append(("despesa", "", linha["categoria"], linha["valor"], linha["criado_em"]))
-    for linha in banco.listar("investimentos"):
-        registros.append(("investimento", linha["ativo"], linha["categoria"], linha["valor"], linha["criado_em"]))
-    for linha in banco.listar("metas"):
-        registros.append(("meta", linha["nome"], linha["tipo"], linha["valor_total"], linha["criado_em"]))
-    for linha in banco.listar("orcamentos"):
-        registros.append(("orcamento", linha["nome"], linha["categoria"], linha["valor"], linha["criado_em"]))
-
-    saida = io.StringIO()  # funciona como um arquivo, mas fica só na memória
-    escritor = csv.writer(saida, delimiter=";", lineterminator="\r\n")
-    escritor.writerow(["tipo", "descricao", "categoria", "valor", "criado_em"])
-    for tipo, descricao, categoria, valor, data in registros:
-        escritor.writerow([
-            tipo,
-            proteger_celula_csv(descricao),
-            proteger_celula_csv(categoria),
-            formatar_decimal(valor),
-            proteger_celula_csv(data),
-        ])
-
-    nome = agora().strftime("financas-%Y-%m-%d.csv")
-    return Response(
-        "\ufeff" + saida.getvalue(),  # \ufeff faz o Excel mostrar os acentos
-        mimetype="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename={nome}"},
-    )
-
-
-@app.route("/exportar/pdf")
-def exportar_pdf():
-    """Ainda não existe. Avisa com o código 501 (não implementado)."""
-    mensagem = (
-        "Exportação em PDF ainda não está implementada nesta versão. "
-        "Use a exportação em CSV."
-    )
-    return mensagem, 501, {"Content-Type": "text/plain; charset=utf-8"}
 
 
 # ---------------------------------------------------------------------------

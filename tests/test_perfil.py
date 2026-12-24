@@ -58,7 +58,7 @@ class TesteLogin(Base):
         app.config["SENHA"] = SENHA
 
     def test_pede_a_senha(self):
-        for endereco in ("/", "/exportar/csv", "/perfil"):
+        for endereco in ("/", "/extratos/receitas", "/perfil"):
             resposta = self.client.get(endereco)
             self.assertEqual(resposta.headers["Location"], "/entrar")
 
@@ -88,7 +88,7 @@ class TesteLogin(Base):
 
 class TesteBloqueio(Base):
     def conferir_bloqueio(self):
-        for endereco in ("/", "/exportar/csv", "/entrar", "/nao-existe"):
+        for endereco in ("/", "/extratos/receitas", "/entrar", "/nao-existe"):
             self.assertEqual(self.client.get(endereco).status_code, 503, endereco)
         dados = {"valor": "10"}
         self.assertEqual(self.client.post("/receitas/nova", data=dados).status_code, 503)

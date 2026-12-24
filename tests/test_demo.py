@@ -57,7 +57,7 @@ class Base(unittest.TestCase):
 class Isolamento(Base):
     def test_visitante_nao_ve_os_dados_do_dono(self):
         self.enviar("/demo")
-        for endereco in ("/", "/extratos/relatorios", "/extratos/receitas", "/exportar/csv"):
+        for endereco in ("/", "/extratos/relatorios", "/extratos/receitas"):
             resposta = self.client.get(endereco)
             self.assertEqual(resposta.status_code, 200, endereco)
             self.assertNotIn("7.777", resposta.get_data(as_text=True), endereco)
@@ -89,7 +89,7 @@ class Isolamento(Base):
     def test_quem_entra_com_senha_sai_do_teste(self):
         self.enviar("/demo")
         self.enviar("/entrar", senha=SENHA)
-        self.assertIn("Segredo do dono", self.texto("/extratos/relatorios") + self.texto("/exportar/csv"))
+        self.assertIn("Segredo do dono", self.texto("/extratos/relatorios"))
 
 
 class LimitesEApagamento(Base):
@@ -128,7 +128,7 @@ class LimitesEApagamento(Base):
         with mock.patch.object(demo, "MAXIMO_DE_LANCAMENTOS", 2):
             for _ in range(3):
                 self.lancar()
-        self.assertEqual(self.texto("/exportar/csv").count("receita;"), 2)
+        self.assertEqual(self.texto("/extratos/receitas").count('class="item-botao"'), 2)
 
     def test_limite_por_endereco(self):
         for _ in range(demo.MAXIMO_POR_ENDERECO + 1):

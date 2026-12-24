@@ -22,7 +22,7 @@ class TesteSeguranca(unittest.TestCase):
         app.config["SENHA"] = ""
 
     def test_recusa_host_desconhecido(self):
-        resposta = self.client.get("/exportar/csv", headers={"Host": "atacante.example"})
+        resposta = self.client.get("/extratos/receitas", headers={"Host": "atacante.example"})
         self.assertEqual(resposta.status_code, 400)
 
     def test_nao_redireciona_para_fora(self):
