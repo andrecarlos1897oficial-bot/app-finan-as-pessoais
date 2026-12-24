@@ -208,6 +208,18 @@ def excluir(tabela, registro_id):
     db.commit()
 
 
+def apagar_vencidos(limite):
+    """Apaga, sem volta, os lançamentos criados antes de 'AAAA-MM-DD HH:MM:SS'."""
+    if usa_firebase():
+        for tabela in COLUNAS:
+            db_firebase.apagar_antigos(tabela, limite, demo_atual())
+        return
+    db = get_db()
+    for tabela in COLUNAS:
+        db.execute("DELETE FROM %s WHERE criado_em < ?" % tabela, (limite,))
+    db.commit()
+
+
 def obter_cotacao(ticker):
     """Última cotação salva do ticker, ou None."""
     if usa_firebase():

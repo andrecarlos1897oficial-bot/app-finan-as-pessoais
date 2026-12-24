@@ -80,6 +80,7 @@ app.config["DATABASE"] = os.environ.get(
 app.config["FIREBASE"] = os.environ.get("FIREBASE_CREDENTIALS", "")
 # Os testes desligam isto para não acessar a internet
 app.config["COTACOES"] = True
+app.config["APAGAR_APOS_PRAZO"] = True  # os testes com datas antigas desligam
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=24)  # vida do cookie
@@ -210,6 +211,26 @@ def exigir_login():
     return redirect(url_for("entrar"))
 
 
+# ---------- Prazo dos lançamentos ----------
+
+HORAS_ATE_APAGAR = 24  # vale para todos: dono e visitantes
+
+
+def apagar_lancamentos_vencidos():
+    limite = agora() - timedelta(hours=HORAS_ATE_APAGAR)
+    banco.apagar_vencidos(limite.strftime("%Y-%m-%d %H:%M:%S"))
+
+
+@app.before_request
+def aplicar_prazo():
+    """Apaga o que venceu antes de qualquer tela mostrar os dados.
+
+    Fica depois de exigir_login: só roda para quem pode ver as páginas.
+    """
+    if app.config["APAGAR_APOS_PRAZO"] and request.endpoint not in ROTAS_PUBLICAS + (None,):
+        apagar_lancamentos_vencidos()
+
+
 def endereco_do_visitante():
     """Na Vercel o endereço vem no cabeçalho X-Real-IP."""
     if os.environ.get("VERCEL"):
@@ -301,6 +322,8 @@ def iniciar_teste():
 def limpar_testes():
     """Chamada uma vez por dia pela Vercel. Só apaga o que já venceu."""
     limpar_demos()
+    if app.config["APAGAR_APOS_PRAZO"]:
+        apagar_lancamentos_vencidos()
     return "ok", 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 

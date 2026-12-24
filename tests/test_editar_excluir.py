@@ -30,6 +30,9 @@ CASOS = [
 class ComoDono(Base):
     def setUp(self):
         super().setUp()
+        # Os registros usam datas antigas para conferir que a edição não muda a data
+        self.addCleanup(app.config.update, APAGAR_APOS_PRAZO=True)
+        app.config["APAGAR_APOS_PRAZO"] = False
         self.enviar("/entrar", senha=app.config["SENHA"])
 
     def criar(self, tabela, dados, data="2020-01-15 10:00:00"):

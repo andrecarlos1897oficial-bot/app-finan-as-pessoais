@@ -74,6 +74,15 @@ def excluir(tabela, registro_id, demo_id=None):
     raiz(demo_id).collection(tabela).document(registro_id).delete()
 
 
+def apagar_antigos(tabela, limite, demo_id=None):
+    """Apaga os documentos criados antes do limite."""
+    from google.cloud.firestore_v1.base_query import FieldFilter
+
+    consulta = raiz(demo_id).collection(tabela)
+    for documento in consulta.where(filter=FieldFilter("criado_em", "<", limite)).stream():
+        documento.reference.delete()
+
+
 def obter_cotacao(ticker, demo_id=None):
     documento = raiz(demo_id).collection("cotacoes").document(ticker).get()
     return documento.to_dict() if documento.exists else None

@@ -37,6 +37,9 @@ class ProtecaoFormulaCsvTest(unittest.TestCase):
             banco_anterior = app.config["DATABASE"]
             self.addCleanup(app.config.update, DATABASE=banco_anterior)
             app.config["DATABASE"] = os.path.join(diretorio, "test.sqlite")
+            # Datas inventadas: aqui o prazo de 24 horas não interessa
+            self.addCleanup(app.config.update, APAGAR_APOS_PRAZO=True)
+            app.config["APAGAR_APOS_PRAZO"] = False
             with app.app_context():
                 banco.init_db()
                 banco.inserir("investimentos", {

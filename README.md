@@ -97,3 +97,9 @@ Nunca salve esse arquivo na pasta do projeto. Sem a variável, o app usa SQLite.
   um nome e e-mail salvos. Não use em rede pública sem adicionar autenticação.
 - **Sem multi-moeda**: apenas BRL.
 - **Sem edição/exclusão** de lançamentos nesta versão; apenas criação e leitura.
+
+## Prazo dos lançamentos
+
+Todo lançamento é apagado 24 horas depois de criado, inclusive os do dono, sem volta.
+Use "Exportar CSV" em Relatórios para guardar uma cópia. O prazo está em
+`HORAS_ATE_APAGAR`, no `app.py`.
