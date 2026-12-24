@@ -65,8 +65,9 @@ banco temporário e não mexem nos seus dados.
   `Permissions-Policy`.
 - Sem segredo no repositório; `instance/` guarda banco e chave local.
 - Só responde a `127.0.0.1` e `localhost` (outros em `FINANCAS_HOSTS`, separados por espaço).
-- Senha opcional em `FINANCAS_SENHA`, com tela de login e saída. **Defina-a se publicar o app**,
-  junto com `FINANCAS_SECRET_KEY`. Cinco erros bloqueiam por 5 minutos (em cada servidor),
+- Senha em `FINANCAS_SENHA` (mínimo de 12 caracteres), com tela de login e saída. Na Vercel ela é
+  **obrigatória**: sem ela o app não abre. A Vercel também
+  exige `FINANCAS_SECRET_KEY` (mínimo de 32 caracteres). O login vale 12 horas. Cinco erros bloqueiam por 5 minutos (em cada servidor),
   então use uma senha longa.
 
 ## Limitações conhecidas (honestas)

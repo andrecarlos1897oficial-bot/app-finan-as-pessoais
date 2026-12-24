@@ -9,6 +9,8 @@ os.environ.setdefault("FINANCAS_DB", os.path.join(tempfile.mkdtemp(), "teste.sql
 
 import db as banco
 from app import app
+
+app.config["SENHA"] = ""  # ignora a senha definida no computador
 from utils import proteger_celula_csv
 
 

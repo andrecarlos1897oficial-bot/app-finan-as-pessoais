@@ -18,6 +18,7 @@ import db as banco
 
 app.config["TESTING"] = True
 app.config["COTACOES"] = False
+app.config["SENHA"] = ""  # ignora a senha definida no computador
 app.config["DATABASE"] = os.environ["FINANCAS_DB"]
 with app.app_context():
     banco.init_db()

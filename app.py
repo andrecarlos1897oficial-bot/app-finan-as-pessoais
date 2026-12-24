@@ -77,10 +77,12 @@ app.config["DATABASE"] = os.environ.get(
 app.config["COTACOES"] = True
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)  # tempo do login
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)  # vida do cookie
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # formulários de até 64 KB
-# Senha opcional. Obrigatória na prática se o app estiver na internet.
+# Na internet a senha é obrigatória; no computador ela é opcional.
+app.config["NA_INTERNET"] = bool(os.environ.get("VERCEL"))
 app.config["SENHA"] = os.environ.get("FINANCAS_SENHA", "")
+app.config["CHAVE_DO_AMBIENTE"] = os.environ.get("FINANCAS_SECRET_KEY", "")
 
 app.config["SESSION_COOKIE_SECURE"] = False
 if os.environ.get("VERCEL"):
@@ -100,6 +102,34 @@ with app.app_context():
 # Funções que rodam em todas as páginas
 # ---------------------------------------------------------------------------
 
+TAMANHO_MINIMO_DA_SENHA = 12
+TAMANHO_MINIMO_DA_CHAVE = 32
+
+
+def problema_de_configuracao():
+    """Devolve o motivo para o app não abrir, ou None se está tudo certo."""
+    senha = app.config["SENHA"]
+    if not senha and app.config["NA_INTERNET"]:
+        return "App bloqueado: crie a variável FINANCAS_SENHA no servidor."
+    if senha and len(senha) < TAMANHO_MINIMO_DA_SENHA:
+        return (f"App bloqueado: FINANCAS_SENHA precisa ter pelo menos "
+                f"{TAMANHO_MINIMO_DA_SENHA} caracteres.")
+    # Sem uma chave fixa, cada servidor criaria a sua e o login falharia
+    if app.config["NA_INTERNET"] and len(app.config["CHAVE_DO_AMBIENTE"]) < TAMANHO_MINIMO_DA_CHAVE:
+        return (f"App bloqueado: crie a variável FINANCAS_SECRET_KEY com pelo menos "
+                f"{TAMANHO_MINIMO_DA_CHAVE} caracteres.")
+    return None
+
+
+@app.before_request
+def bloquear_se_desprotegido():
+    """Sem senha e chave seguras, nenhuma página ou dado é entregue."""
+    problema = problema_de_configuracao()
+    if problema and request.endpoint != "static":
+        return problema, 503, {"Content-Type": "text/plain; charset=utf-8"}
+    return None
+
+
 @app.before_request
 def conferir_csrf():
     """Só aceita formulários enviados pelo próprio site (proteção CSRF)."""
@@ -117,6 +147,7 @@ def conferir_csrf():
 TENTATIVAS = {}  # endereço de quem tentou -> horários dos erros
 MAXIMO_DE_ERROS = 5
 TEMPO_DE_BLOQUEIO = 5 * 60  # segundos
+DURACAO_DO_LOGIN = 12 * 60 * 60  # segundos, contados desde a entrada
 
 
 def marca_da_senha():
@@ -126,7 +157,10 @@ def marca_da_senha():
 
 
 def esta_logado():
-    return session.get("login") == marca_da_senha()
+    """O prazo conta da entrada e não se renova, mesmo com o app em uso."""
+    if session.get("login") != marca_da_senha():
+        return False
+    return time.time() - session.get("entrou_em", 0) < DURACAO_DO_LOGIN
 
 
 @app.before_request
@@ -160,8 +194,13 @@ def entrar():
             session.clear()
             session.permanent = True
             session["login"] = marca_da_senha()
+            session["entrou_em"] = time.time()
             return redirect(url_for("dashboard"))
         else:
+            # Apaga os erros vencidos, para a lista não crescer sem parar
+            for endereco in list(TENTATIVAS):
+                if TENTATIVAS[endereco][-1] <= limite:
+                    del TENTATIVAS[endereco]
             TENTATIVAS[quem] = erros + [time.time()]
             flash("Senha incorreta.", "erro")
 

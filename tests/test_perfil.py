@@ -14,11 +14,14 @@ SENHA = "uma-senha-de-teste"
 class Base(unittest.TestCase):
     def setUp(self):
         app.config["SENHA"] = ""
+        app.config["NA_INTERNET"] = False
+        app.config["CHAVE_DO_AMBIENTE"] = ""
         sistema.TENTATIVAS.clear()
         self.client = app.test_client()
 
     def tearDown(self):
         app.config["SENHA"] = ""
+        app.config["NA_INTERNET"] = False
 
     def enviar(self, endereco, **dados):
         self.client.get("/entrar")
@@ -74,6 +77,46 @@ class TesteLogin(Base):
             self.enviar("/entrar", senha="errada")
         self.enviar("/entrar", senha=SENHA)
         self.assertEqual(self.client.get("/").status_code, 302)
+
+    def test_login_vence_mesmo_em_uso(self):
+        self.enviar("/entrar", senha=SENHA)
+        with self.client.session_transaction() as sessao:
+            sessao["entrou_em"] -= sistema.DURACAO_DO_LOGIN + 1
+        self.assertEqual(self.client.get("/").status_code, 302)
+
+
+class TesteBloqueio(Base):
+    def conferir_bloqueio(self):
+        for endereco in ("/", "/exportar/csv", "/entrar", "/nao-existe"):
+            self.assertEqual(self.client.get(endereco).status_code, 503, endereco)
+        dados = {"valor": "10"}
+        self.assertEqual(self.client.post("/receitas/nova", data=dados).status_code, 503)
+
+    def test_internet_sem_senha(self):
+        app.config["NA_INTERNET"] = True
+        self.conferir_bloqueio()
+
+    def test_internet_sem_chave_fixa(self):
+        app.config["NA_INTERNET"] = True
+        app.config["SENHA"] = "a" * 12
+        app.config["CHAVE_DO_AMBIENTE"] = "c" * 31
+        self.conferir_bloqueio()
+
+    def test_erros_vencidos_sao_apagados(self):
+        app.config["SENHA"] = SENHA
+        sistema.TENTATIVAS["antigo"] = [0]
+        self.enviar("/entrar", senha="errada")
+        self.assertNotIn("antigo", sistema.TENTATIVAS)
+
+    def test_senha_curta(self):
+        app.config["SENHA"] = "a" * 11
+        self.conferir_bloqueio()
+
+    def test_internet_com_senha_boa(self):
+        app.config["NA_INTERNET"] = True
+        app.config["SENHA"] = "a" * 12
+        app.config["CHAVE_DO_AMBIENTE"] = "c" * 32
+        self.assertEqual(self.client.get("/entrar").status_code, 200)
 
 
 if __name__ == "__main__":

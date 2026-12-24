@@ -22,9 +22,9 @@
   {% endif %}
   {% if not chave_fixa %}
     <p class="ajuda">Na internet, crie também a variável <code>FINANCAS_SECRET_KEY</code>.
-      Sem ela o login e os formulários podem falhar.</p>
+      Ela precisa ter pelo menos 32 caracteres, ou o app não abre.</p>
   {% endif %}
-  <p class="ajuda">A senha é trocada na variável do servidor. Quem estava conectado precisa entrar de novo.</p>
+  <p class="ajuda">A senha é trocada na variável do servidor e precisa ter pelo menos 12 caracteres. O login vale 12 horas. Quem estava conectado precisa entrar de novo.</p>
 
   {% if tem_senha %}
     <form method="post" action="{{ url_for('logout') }}">
