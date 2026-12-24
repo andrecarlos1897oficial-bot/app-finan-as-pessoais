@@ -31,7 +31,7 @@ from categorias import (
     CATEGORIAS_RECEITA, MODULOS, TIPOS_META,
 )
 from utils import (
-    ErroValidacao, escolher_categoria, formatar_brl, formatar_data,
+    FUSO_BRASILIA, ErroValidacao, agora, escolher_categoria, formatar_brl, formatar_data,
     formatar_decimal, limpar_texto, montar_barras, parse_quantidade, parse_valor,
     proteger_celula_csv, somar,
 )
@@ -237,7 +237,7 @@ def variaveis_dos_templates():
     return {
         "app_nome": "Minhas Finanças",
         "csrf_token": session.get("csrf_token", ""),
-        "data_hora": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "data_hora": agora().strftime("%d/%m/%Y %H:%M"),
         "tema_atual": ler_preferencia("tema"),
     }
 
@@ -269,10 +269,10 @@ def cabecalhos_de_seguranca(resposta):
 
 def ler_periodo():
     """Lê ?periodo= do endereço e devolve o período, o filtro e o texto da tela."""
-    agora = datetime.now()
+    hoje = agora()
     if request.args.get("periodo") == "anual":
-        return "anual", agora.strftime("%Y"), agora.strftime("%Y")
-    return "mensal", agora.strftime("%Y-%m"), agora.strftime("%m/%Y")
+        return "anual", hoje.strftime("%Y"), hoje.strftime("%Y")
+    return "mensal", hoje.strftime("%Y-%m"), hoje.strftime("%m/%Y")
 
 
 def montar_itens(modulo, linhas):
@@ -323,7 +323,7 @@ app.add_template_filter(formatar_brl, "brl")
 
 @app.template_filter("hora")
 def formatar_hora(instante):
-    return datetime.fromtimestamp(instante).strftime("%d/%m %H:%M")
+    return datetime.fromtimestamp(instante, FUSO_BRASILIA).strftime("%d/%m %H:%M")
 
 
 def texto_quantidade(quantidade):
@@ -655,7 +655,7 @@ def exportar_csv():
             proteger_celula_csv(data),
         ])
 
-    nome = datetime.now().strftime("financas-%Y-%m-%d.csv")
+    nome = agora().strftime("financas-%Y-%m-%d.csv")
     return Response(
         "\ufeff" + saida.getvalue(),  # \ufeff faz o Excel mostrar os acentos
         mimetype="text/csv; charset=utf-8",

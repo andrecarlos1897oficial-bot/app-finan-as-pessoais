@@ -5,9 +5,10 @@ Nível júnior: funções curtas, nomes claros, sem ORM e sem mágica.
 """
 
 import sqlite3
-from datetime import datetime
 
 from flask import current_app, g
+
+from utils import agora
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS receitas (
@@ -138,4 +139,4 @@ def listar(tabela, prefixo_data=None):
 
 
 def agora_iso():
-    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return agora().strftime("%Y-%m-%d %H:%M:%S")

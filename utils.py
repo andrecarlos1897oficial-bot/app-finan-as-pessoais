@@ -4,8 +4,12 @@ Nenhuma função daqui usa o Flask ou o banco, então são fáceis de testar.
 """
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
+# O Brasil não tem mais horário de verão: Brasília é sempre UTC-3.
+# Sem isto, o servidor da internet usaria o horário UTC, 3 horas adiantado.
+FUSO_BRASILIA = timezone(timedelta(hours=-3))
 
 VALOR_MAXIMO = Decimal("1000000000")  # limite de segurança: R$ 1 bilhão
 
@@ -73,6 +77,13 @@ def escolher_categoria(valor, permitidas, rotulo="uma categoria"):
     if valor not in permitidas:
         raise ErroValidacao(f"Escolha {rotulo} da lista.")
     return valor
+
+
+# ---------- Data e hora ----------
+
+def agora():
+    """Data e hora atuais em Brasília, em qualquer servidor."""
+    return datetime.now(FUSO_BRASILIA)
 
 
 # ---------- Formatação ----------
