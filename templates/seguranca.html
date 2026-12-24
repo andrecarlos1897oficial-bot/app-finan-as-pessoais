@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Segurança · {{ app_nome }}{% endblock %}
+
+{% block conteudo %}
+<h1 class="configuracoes-titulo">Segurança</h1>
+
+<section class="cartao">
+  <ul class="lista-extrato">
+    <li class="item-extrato">
+      <span>Senha de acesso</span>
+      <strong class="{{ 'text-pos' if tem_senha else 'text-neg' }}">{{ 'Ativada' if tem_senha else 'Desativada' }}</strong>
+    </li>
+    <li class="item-extrato">
+      <span>Chave de sessão fixa</span>
+      <strong class="{{ 'text-pos' if chave_fixa else 'text-neg' }}">{{ 'Configurada' if chave_fixa else 'Não configurada' }}</strong>
+    </li>
+  </ul>
+
+  {% if not tem_senha %}
+    <p class="aviso aviso-erro">Qualquer pessoa com o endereço pode ver seus dados.
+      Crie a variável <code>FINANCAS_SENHA</code> no servidor e publique de novo.</p>
+  {% endif %}
+  {% if not chave_fixa %}
+    <p class="ajuda">Na internet, crie também a variável <code>FINANCAS_SECRET_KEY</code>.
+      Sem ela o login e os formulários podem falhar.</p>
+  {% endif %}
+  <p class="ajuda">A senha é trocada na variável do servidor. Quem estava conectado precisa entrar de novo.</p>
+
+  {% if tem_senha %}
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="botao botao-largo botao-perigo" type="submit">Sair da conta</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

@@ -65,8 +65,9 @@ banco temporário e não mexem nos seus dados.
   `Permissions-Policy`.
 - Sem segredo no repositório; `instance/` guarda banco e chave local.
 - Só responde a `127.0.0.1` e `localhost` (outros em `FINANCAS_HOSTS`, separados por espaço).
-- Senha opcional em `FINANCAS_SENHA`. **Defina-a se publicar o app.** Não há limite de
-  tentativas, então use uma senha longa.
+- Senha opcional em `FINANCAS_SENHA`, com tela de login e saída. **Defina-a se publicar o app**,
+  junto com `FINANCAS_SECRET_KEY`. Cinco erros bloqueiam por 5 minutos (em cada servidor),
+  então use uma senha longa.
 
 ## Limitações conhecidas (honestas)
 
@@ -75,7 +76,7 @@ banco temporário e não mexem nos seus dados.
 - **Exportação PDF pendente**: o botão está desabilitado na interface e a rota
   `/exportar/pdf` responde `501` com mensagem clara. Só o CSV funciona de verdade.
 - **Notificações**: a preferência é salva, mas nenhum aviso é enviado.
-- **Tema**: claro é o padrão; o escuro é ativado no botão do topo ou em Configurações.
+- **Tema**: escuro é o padrão; o claro é ativado no botão do topo ou em Configurações.
 - **Sem autenticação real**: o app é local e de usuário único; o "perfil" é apenas
   um nome e e-mail salvos. Não use em rede pública sem adicionar autenticação.
 - **Sem multi-moeda**: apenas BRL.

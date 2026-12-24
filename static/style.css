@@ -1018,6 +1018,7 @@ a.relatorio-kpi:hover {
 
 .campo input[type="text"],
 .campo input[type="email"],
+.campo input[type="password"],
 .campo input[type="search"],
 .campo select,
 .category-search input {
@@ -1736,6 +1737,10 @@ a.relatorio-kpi:hover { border-color: var(--cor); }
 
 .carteira-valores { text-align: right; white-space: nowrap; }
 .carteira-valores p { margin: 2px 0 0; }
+
+/* ---------- Tela de entrar ---------- */
+.login { max-width: 380px; margin: 8vh auto 0; text-align: center; }
+.login img { margin: 0 auto 8px; }
 
 /* ---------- Pequenos ajustes ---------- */
 .formulario-cabecalho {

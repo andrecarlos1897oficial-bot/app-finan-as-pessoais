@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar · {{ app_nome }}{% endblock %}
+
+{% block conteudo %}
+<form class="cartao formulario login" method="post" action="{{ url_for('entrar') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <img src="{{ url_for('static', filename='logo.svg') }}?v=2" alt="" width="72" height="72">
+  <h1 class="configuracoes-titulo">{{ app_nome }}</h1>
+  <div class="campo">
+    <label for="senha">Senha</label>
+    <input id="senha" name="senha" type="password" required maxlength="200"
+           autocomplete="current-password">
+  </div>
+  <button class="botao formulario-cta" type="submit">Entrar</button>
+</form>
+{% endblock %}

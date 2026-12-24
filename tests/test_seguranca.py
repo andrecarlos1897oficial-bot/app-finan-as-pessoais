@@ -1,5 +1,4 @@
 """Testes das proteções do app. Usam um banco temporário."""
-import base64
 import os
 import tempfile
 import unittest
@@ -38,13 +37,6 @@ class TesteSeguranca(unittest.TestCase):
 
     def test_paginas_nao_ficam_no_cache(self):
         self.assertEqual(self.client.get("/").headers["Cache-Control"], "no-store")
-
-    def test_senha_quando_configurada(self):
-        app.config["SENHA"] = "uma-senha-de-teste"
-        self.assertEqual(self.client.get("/").status_code, 401)
-        codigo = base64.b64encode(b"eu:uma-senha-de-teste").decode()
-        cabecalho = {"Authorization": "Basic " + codigo}
-        self.assertEqual(self.client.get("/", headers=cabecalho).status_code, 200)
 
     def test_ticker_so_com_letras_e_numeros_comuns(self):
         self.assertFalse(eh_ticker("PETR4\n"))

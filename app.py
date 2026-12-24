@@ -10,11 +10,14 @@ Para rodar: python app.py  ->  http://127.0.0.1:5001
 """
 
 import csv
+import hashlib
+import hmac
 import io
 import os
 import re
 import secrets
-from datetime import datetime
+import time
+from datetime import datetime, timedelta
 
 from flask import (
     Flask, Response, abort, flash, redirect, render_template,
@@ -74,10 +77,12 @@ app.config["DATABASE"] = os.environ.get(
 app.config["COTACOES"] = True
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)  # tempo do login
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # formulários de até 64 KB
 # Senha opcional. Obrigatória na prática se o app estiver na internet.
 app.config["SENHA"] = os.environ.get("FINANCAS_SENHA", "")
 
+app.config["SESSION_COOKIE_SECURE"] = False
 if os.environ.get("VERCEL"):
     app.config["SESSION_COOKIE_SECURE"] = True  # cookie só por HTTPS
 else:
@@ -96,18 +101,6 @@ with app.app_context():
 # ---------------------------------------------------------------------------
 
 @app.before_request
-def conferir_senha():
-    """Se FINANCAS_SENHA estiver definida, o navegador pede a senha."""
-    senha = app.config["SENHA"]
-    if not senha:
-        return None
-    enviada = request.authorization.password if request.authorization else None
-    if secrets.compare_digest((enviada or "").encode(), senha.encode()):
-        return None
-    return Response("Senha necessária.", 401, {"WWW-Authenticate": 'Basic realm="financas"'})
-
-
-@app.before_request
 def conferir_csrf():
     """Só aceita formulários enviados pelo próprio site (proteção CSRF)."""
     if "csrf_token" not in session:
@@ -119,6 +112,86 @@ def conferir_csrf():
             abort(400, description="Sessão expirada ou formulário inválido. Recarregue a página.")
 
 
+# ---------- Login ----------
+
+TENTATIVAS = {}  # endereço de quem tentou -> horários dos erros
+MAXIMO_DE_ERROS = 5
+TEMPO_DE_BLOQUEIO = 5 * 60  # segundos
+
+
+def marca_da_senha():
+    """Resumo da senha atual. Se ela mudar, os logins antigos deixam de valer."""
+    chave = app.config["SECRET_KEY"].encode()
+    return hmac.new(chave, app.config["SENHA"].encode(), hashlib.sha256).hexdigest()
+
+
+def esta_logado():
+    return session.get("login") == marca_da_senha()
+
+
+@app.before_request
+def exigir_login():
+    """Com FINANCAS_SENHA definida, só a tela de entrar fica aberta."""
+    if not app.config["SENHA"] or request.endpoint in ("entrar", "static"):
+        return None
+    if esta_logado():
+        return None
+    return redirect(url_for("entrar"))
+
+
+@app.route("/entrar", methods=["GET", "POST"])
+def entrar():
+    if not app.config["SENHA"] or esta_logado():
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+        # Na Vercel o endereço do visitante vem neste cabeçalho
+        quem = request.remote_addr
+        if os.environ.get("VERCEL"):
+            quem = request.headers.get("X-Real-IP", quem)
+        limite = time.time() - TEMPO_DE_BLOQUEIO
+        erros = [hora for hora in TENTATIVAS.get(quem, []) if hora > limite]
+
+        if len(erros) >= MAXIMO_DE_ERROS:
+            flash("Muitas tentativas. Espere 5 minutos.", "erro")
+        elif secrets.compare_digest(
+                request.form.get("senha", "").encode(), app.config["SENHA"].encode()):
+            TENTATIVAS.pop(quem, None)
+            session.clear()
+            session.permanent = True
+            session["login"] = marca_da_senha()
+            return redirect(url_for("dashboard"))
+        else:
+            TENTATIVAS[quem] = erros + [time.time()]
+            flash("Senha incorreta.", "erro")
+
+    return render_template("entrar.html", tela="entrar")
+
+
+# ---------- Preferências ----------
+# Ficam em cookies no navegador. Assim não se perdem quando o servidor da
+# internet troca de máquina e apaga o banco temporário.
+
+PREFERENCIAS = {"tema": "escuro", "moeda": "BRL", "notificacoes": "sim",
+                "perfil_nome": "", "perfil_email": ""}
+
+
+def ler_preferencia(nome):
+    valor = request.cookies.get(nome, PREFERENCIAS[nome])
+    if nome == "tema" and valor != "claro":
+        return "escuro"
+    return valor[:120]
+
+
+def salvar_preferencias(resposta, **valores):
+    for nome, valor in valores.items():
+        resposta.set_cookie(
+            nome, valor, max_age=365 * 24 * 60 * 60, httponly=True, samesite="Lax",
+            secure=app.config["SESSION_COOKIE_SECURE"],
+        )
+    return resposta
+
+
 @app.context_processor
 def variaveis_dos_templates():
     """Variáveis que todos os arquivos HTML podem usar."""
@@ -126,7 +199,7 @@ def variaveis_dos_templates():
         "app_nome": "Minhas Finanças",
         "csrf_token": session.get("csrf_token", ""),
         "data_hora": datetime.now().strftime("%d/%m/%Y %H:%M"),
-        "config": banco.obter_configuracoes(),
+        "tema_atual": ler_preferencia("tema"),
     }
 
 
@@ -434,14 +507,26 @@ def perfil():
             email = limpar_texto(request.form.get("email"), "seu e-mail", maximo=120)
             if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
                 raise ErroValidacao("Informe um e-mail válido.")
-            banco.salvar_config("perfil_nome", nome)
-            banco.salvar_config("perfil_email", email)
             flash("Perfil atualizado.", "sucesso")
-            return redirect(url_for("perfil"))
+            return salvar_preferencias(
+                redirect(url_for("perfil")), perfil_nome=nome, perfil_email=email)
         except ErroValidacao as erro:
             flash(str(erro), "erro")
 
-    return render_template("perfil.html", tela="perfil")
+    return render_template(
+        "perfil.html", tela="perfil",
+        nome=ler_preferencia("perfil_nome"), email=ler_preferencia("perfil_email"),
+        tem_senha=bool(app.config["SENHA"]),
+    )
+
+
+@app.route("/seguranca")
+def seguranca():
+    return render_template(
+        "seguranca.html", tela="perfil",
+        tem_senha=bool(app.config["SENHA"]),
+        chave_fixa=bool(os.environ.get("FINANCAS_SECRET_KEY")),
+    )
 
 
 @app.route("/perfil/google")
@@ -457,13 +542,13 @@ def google_login():
 def logout():
     session.clear()
     flash("Você saiu da conta.", "sucesso")
-    return redirect(url_for("perfil"))
+    return redirect(url_for("entrar" if app.config["SENHA"] else "perfil"))
 
 
 @app.route("/configuracoes", methods=["GET", "POST"])
 def configuracoes():
     if request.method == "POST":
-        tema = request.form.get("tema", "claro")
+        tema = request.form.get("tema", "escuro")
         moeda = request.form.get("moeda", "BRL")
         notificacoes = "sim" if request.form.get("notificacoes") == "sim" else "nao"
 
@@ -472,27 +557,23 @@ def configuracoes():
         elif moeda != "BRL":
             flash("Somente BRL (R$) está disponível nesta versão.", "erro")
         else:
-            banco.salvar_config("tema", tema)
-            banco.salvar_config("moeda", moeda)
-            banco.salvar_config("notificacoes", notificacoes)
             flash("Configurações salvas.", "sucesso")
-            return redirect(url_for("configuracoes"))
+            return salvar_preferencias(
+                redirect(url_for("configuracoes")),
+                tema=tema, moeda=moeda, notificacoes=notificacoes)
 
     return render_template(
         "configuracoes.html", tela="configuracoes",
-        tema=banco.obter_config("tema", "claro"),
-        moeda=banco.obter_config("moeda", "BRL"),
-        notificacoes=banco.obter_config("notificacoes", "sim"),
+        tema=ler_preferencia("tema"),
+        moeda=ler_preferencia("moeda"),
+        notificacoes=ler_preferencia("notificacoes"),
     )
 
 
 @app.route("/tema/alternar", methods=["POST"])
 def alternar_tema():
     """Troca entre claro e escuro e volta para a página em que a pessoa estava."""
-    if banco.obter_config("tema", "claro") == "escuro":
-        banco.salvar_config("tema", "claro")
-    else:
-        banco.salvar_config("tema", "escuro")
+    novo_tema = "claro" if ler_preferencia("tema") == "escuro" else "escuro"
 
     # Só volta para endereços do próprio site ("//outro.com" seria de fora).
     # A lista de caracteres barra TAB, quebra de linha e "\", que o navegador
@@ -500,7 +581,7 @@ def alternar_tema():
     destino = request.form.get("next", "")
     if not re.fullmatch(r"/(?!/)[A-Za-z0-9_./?=&%-]*", destino):
         destino = url_for("dashboard")
-    return redirect(destino)
+    return salvar_preferencias(redirect(destino), tema=novo_tema)
 
 
 # ---------------------------------------------------------------------------

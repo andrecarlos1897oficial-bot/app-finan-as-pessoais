@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="{{ config.get('tema', 'claro') }}">
+<html lang="pt-BR" data-theme="{{ tema_atual }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>{% block titulo %}{{ app_nome }}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}?v=2">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=37">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=39">
   <script src="{{ url_for('static', filename='app.js') }}?v=32" defer></script>
   {% block head %}{% endblock %}
 </head>
@@ -16,16 +16,18 @@
 
   <div class="app">
     <header class="topo" {% if add_sheet_open %}inert aria-hidden="true"{% endif %}>
+      {% if tela != 'entrar' %}
       <nav class="topo-nav" aria-label="Navegação desktop">
         <a href="{{ url_for('dashboard') }}" {% if tela == 'resumo' %}aria-current="page"{% endif %}>Painel</a>
         <a href="{{ url_for('adicionar') }}" {% if tela == 'adicionar' %}aria-current="page"{% endif %}>Lançar</a>
         <a href="{{ url_for('perfil') }}" {% if tela == 'perfil' %}aria-current="page"{% endif %}>Perfil</a>
         <a href="{{ url_for('configuracoes') }}" {% if tela == 'configuracoes' %}aria-current="page"{% endif %}>Configurações</a>
       </nav>
+      {% endif %}
 
-      {% set tema_atual = config.get('tema', 'claro') %}
       <div class="topo-util">
         <p class="topo-data">{{ data_hora }}</p>
+        {% if tela != 'entrar' %}
         <form class="tema-toggle-form" method="post" action="{{ url_for('alternar_tema') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
@@ -45,6 +47,7 @@
             {% endif %}
           </button>
         </form>
+        {% endif %}
       </div>
     </header>
 
@@ -63,7 +66,9 @@
       {% block conteudo %}{% endblock %}
     </main>
 
-    {% include "_menu_radial.html" %}
+    {% if tela != 'entrar' %}
+      {% include "_menu_radial.html" %}
+    {% endif %}
   </div>
   {% if add_sheet_open %}
     {% include "_add_sheet.html" %}

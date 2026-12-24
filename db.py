@@ -137,43 +137,5 @@ def listar(tabela, prefixo_data=None):
     return get_db().execute(sql, parametros).fetchall()
 
 
-def obter_config(chave, padrao=None):
-    linha = get_db().execute(
-        "SELECT valor FROM configuracoes WHERE chave = ?", (chave,)
-    ).fetchone()
-    return linha["valor"] if linha else padrao
-
-
-def obter_configuracoes():
-    """Devolve todas as configurações como dicionário chave -> valor."""
-    linhas = get_db().execute("SELECT chave, valor FROM configuracoes").fetchall()
-    return {linha["chave"]: linha["valor"] for linha in linhas}
-
-
-def salvar_config(chave, valor):
-    db = get_db()
-    db.execute(
-        "INSERT INTO configuracoes (chave, valor) VALUES (?, ?) "
-        "ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor",
-        (chave, str(valor)),
-    )
-    db.commit()
-
-
-def obter_cotacao(ticker):
-    return get_db().execute(
-        "SELECT dados, salvo_em FROM cotacoes WHERE ticker = ?", (ticker,)
-    ).fetchone()
-
-
-def salvar_cotacao(ticker, dados, salvo_em):
-    db = get_db()
-    db.execute(
-        "INSERT OR REPLACE INTO cotacoes (ticker, dados, salvo_em) VALUES (?, ?, ?)",
-        (ticker, dados, salvo_em),
-    )
-    db.commit()
-
-
 def agora_iso():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
