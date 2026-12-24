@@ -1,56 +1,63 @@
 {% extends "base.html" %}
 {% block titulo %}{{ modulo.titulo }} · {{ app_nome }}{% endblock %}
-{% from "_reference_components.html" import alternador, lista_itens %}
+{% from "_reference_components.html" import alternador, lista_itens with context %}
 
 {% block head %}
   {% if carteira %}<meta http-equiv="refresh" content="900">{% endif %}
 {% endblock %}
 
+{% block classe_corpo %}tela-vidro{% endblock %}
+
 {% block conteudo %}
-<div class="funcao-topo-nav">
-  <a class="funcao-voltar" href="{{ url_for('dashboard', periodo=periodo if periodo != 'todos' else 'anual') }}">
-    <span aria-hidden="true">←</span> Painel
-  </a>
+<div class="vidro-tela">
+  <header class="vidro-topo">
+    <a class="vidro-circulo" href="{{ url_for('dashboard', periodo=periodo if periodo != 'todos' else 'anual') }}"
+       aria-label="Voltar ao painel">←</a>
+    <h1>{{ modulo.titulo }}</h1>
+    <a class="vidro-circulo" href="{{ url_for(modulo.rota_novo) }}"
+       aria-label="{{ modulo.rotulo_novo }}" title="{{ modulo.rotulo_novo }}">+</a>
+  </header>
+
   {{ alternador(periodo,
                 url_for('extratos', tipo=modulo.tipo, periodo='mensal'),
                 url_for('extratos', tipo=modulo.tipo, periodo='anual'),
                 url_for('extratos', tipo=modulo.tipo, periodo='todos')) }}
-</div>
 
-<section class="cartao funcao-cartao cor-{{ modulo.id }}" aria-labelledby="titulo-extrato">
-  <header class="funcao-hero">
-    <div class="funcao-hero-id">
-      <span class="funcao-badge" aria-hidden="true">{{ modulo.numero }}</span>
-      <div>
-        <h1 id="titulo-extrato" class="funcao-titulo">{{ modulo.titulo }}</h1>
-        <p class="cartao-subtitulo">{{ modulo.subtitulo }}</p>
-      </div>
-    </div>
-    <a class="btn-primary" href="{{ url_for(modulo.rota_novo) }}">
-      <span aria-hidden="true">+</span> {{ modulo.rotulo_novo }}
-    </a>
-  </header>
+  <section class="vidro-cartao vidro-grafico" style="--i: 1" aria-label="Total por categoria">
+    <p class="vidro-legenda">Total de {{ texto_periodo }}</p>
+    <strong class="vidro-total">{{ total }}</strong>
+    {% if grafico %}
+      <ul class="vidro-barras">
+        {% for barra in grafico %}
+          <li style="--i: {{ loop.index }}" title="{{ barra.rotulo }}: {{ barra.valor }}">
+            <span class="vidro-trilho">
+              <span class="vidro-barra{% if loop.first %} destaque{% endif %}" style="height: {{ barra.altura }}%"></span>
+            </span>
+            <span class="vidro-rotulo">{{ barra.rotulo }}</span>
+            <span class="visually-hidden">{{ barra.valor }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
 
-  <div class="extrato-resumo">
-    <div class="extrato-total">
-      <span>Total de {{ texto_periodo }}</span>
-      <strong>{{ total }}</strong>
-    </div>
-    <div class="extrato-count">
-      <strong>{{ itens|length }}</strong>
-      <span>lançamento{{ 's' if itens|length != 1 }}</span>
-    </div>
+  <div class="vidro-numeros">
+    <div class="vidro-cartao" style="--i: 2"><span>Lançamentos</span><strong>{{ estatisticas.quantidade }}</strong></div>
+    <div class="vidro-cartao" style="--i: 3"><span>Média</span><strong>{{ estatisticas.media }}</strong></div>
+    <div class="vidro-cartao" style="--i: 4"><span>Maior</span><strong>{{ estatisticas.maior }}</strong></div>
   </div>
 
   {% if carteira is not none %}
-    {% include "_carteira.html" %}
-    <h2 class="relatorio-lista-titulo">Lançamentos</h2>
+    <section class="vidro-cartao" style="--i: 5">
+      {% include "_carteira.html" %}
+    </section>
   {% endif %}
 
+  <h2 class="vidro-titulo">Lançamentos</h2>
   {% if itens %}
     {{ lista_itens(itens) }}
   {% else %}
-    <p class="vazio">Ainda não há registros em {{ modulo.titulo|lower }} neste período.</p>
+    <p class="vidro-cartao vazio" style="--i: 5">Ainda não há registros em {{ modulo.titulo|lower }} neste período.</p>
   {% endif %}
-</section>
+</div>
 {% endblock %}

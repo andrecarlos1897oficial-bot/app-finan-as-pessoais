@@ -166,27 +166,84 @@
   </div>
 {% endmacro %}
 
-{# Lista de lançamentos. Com etiqueta=True mostra também "Entrada", "Saída"... #}
+{# Lista de lançamentos. Com etiqueta=True mostra também "Entrada", "Saída"...
+   Tocar em uma linha abre a janela dela. O atributo "popover" é do próprio HTML:
+   a janela fecha ao tocar fora ou com a tecla Esc, sem JavaScript. #}
 {% macro lista_itens(itens, etiqueta=False) %}
   <ul class="lista-extrato">
     {% for item in itens %}
-      <li class="item-extrato cor-{{ item.modulo }}">
-        <div class="item-extrato-info">
-          <span class="item-extrato-categoria">{{ item.titulo }}</span>
-          {% if item.subtitulo %}<span class="item-extrato-tipo">{{ item.subtitulo }}</span>{% endif %}
-          <span class="item-extrato-data">
-            {% if etiqueta %}<span class="mov-tag">{{ item.etiqueta }}</span>{% endif %}
-            {{ item.data }}
+      {% set janela = 'janela-' ~ item.tipo ~ '-' ~ item.id %}
+      <li class="item-extrato cor-{{ item.modulo }}" style="--i: {{ [loop.index, 10]|min }}">
+        <button type="button" class="item-botao" popovertarget="{{ janela }}">
+          {{ category_icon(item.valores.get('tipo') or item.valores.get('categoria') or item.titulo) }}
+          <span class="item-extrato-info">
+            <span class="item-extrato-categoria">{{ item.titulo }}</span>
+            {% if item.subtitulo %}<span class="item-extrato-tipo">{{ item.subtitulo }}</span>{% endif %}
+            <span class="item-extrato-data">
+              {% if etiqueta %}<span class="mov-tag">{{ item.etiqueta }}</span>{% endif %}
+              {{ item.data }}
+            </span>
           </span>
-          <span class="item-extrato-acoes">
-            <a href="{{ url_for('editar', tipo=item.tipo, registro_id=item.id, periodo=request.args.get('periodo')) }}"
-               aria-label="Editar {{ item.titulo }} de {{ item.valor }}">Editar</a>
-            <a class="text-neg" href="{{ url_for('excluir', tipo=item.tipo, registro_id=item.id, periodo=request.args.get('periodo')) }}"
-               aria-label="Excluir {{ item.titulo }} de {{ item.valor }}">Excluir</a>
-          </span>
-        </div>
-        <strong class="item-extrato-valor">{{ item.valor }}</strong>
+          <strong class="item-extrato-valor">{{ item.valor }}</strong>
+          <span class="item-seta" aria-hidden="true">›</span>
+        </button>
+        {{ janela_do_item(janela, item) }}
       </li>
     {% endfor %}
   </ul>
+{% endmacro %}
+
+{# Janela flutuante com o formulário de edição e a exclusão. #}
+{% macro janela_do_item(janela, item) %}
+  {% set origem = 'relatorios' if request.endpoint == 'relatorios' else None %}
+  {% set periodo = request.args.get('periodo') %}
+  <div id="{{ janela }}" class="janela cor-{{ item.modulo }}" popover
+       role="dialog" aria-labelledby="{{ janela }}-titulo">
+    <div class="janela-topo">
+      <h2 id="{{ janela }}-titulo">{{ item.etiqueta }} · {{ item.data }}</h2>
+      <button type="button" class="janela-fechar" popovertarget="{{ janela }}"
+              popovertargetaction="hide" aria-label="Fechar">×</button>
+    </div>
+
+    <form method="post" action="{{ url_for('editar', tipo=item.tipo, registro_id=item.id, periodo=periodo, origem=origem) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if 'nome' in item.valores %}
+        <label>Nome
+          <input name="nome" type="text" maxlength="60" required value="{{ item.valores.nome }}">
+        </label>
+      {% endif %}
+      <label>Valor (R$)
+        <input name="{{ item.campo_valor }}" type="text" inputmode="decimal" maxlength="20"
+               autocomplete="off" required value="{{ item.valores[item.campo_valor] }}">
+      </label>
+      {% set campo = 'tipo' if 'tipos' in item.listas else 'categoria' %}
+      <label>{{ 'Tipo' if campo == 'tipo' else 'Categoria' }}
+        <select name="{{ campo }}" required>
+          <option value="">Escolha...</option>
+          {% for opcao in item.listas.get('tipos') or item.listas.get('categorias') %}
+            <option value="{{ opcao }}" {% if item.valores[campo] == opcao %}selected{% endif %}>{{ opcao }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if 'ativo' in item.valores %}
+        <label>Código do ativo
+          <input name="ativo" type="text" maxlength="80" value="{{ item.valores.ativo }}">
+        </label>
+        <label>Quantidade de cotas
+          <input name="quantidade" type="text" inputmode="numeric" maxlength="9"
+                 value="{{ item.valores.quantidade }}">
+        </label>
+      {% endif %}
+      <button class="botao" type="submit">Salvar alterações</button>
+    </form>
+
+    <details class="janela-excluir">
+      <summary>Excluir</summary>
+      <form method="post" action="{{ url_for('excluir', tipo=item.tipo, registro_id=item.id, periodo=periodo, origem=origem) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p class="ajuda">Depois de excluir, não é possível recuperar.</p>
+        <button class="botao-perigo" type="submit" data-enviando="Excluindo...">Confirmar exclusão</button>
+      </form>
+    </details>
+  </div>
 {% endmacro %}

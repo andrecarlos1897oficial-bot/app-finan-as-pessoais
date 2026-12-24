@@ -18,6 +18,7 @@ import re
 import secrets
 import time
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from flask import (
     Flask, Response, abort, flash, redirect, render_template,
@@ -372,6 +373,16 @@ def ler_periodo():
     return "mensal", hoje.strftime("%Y-%m"), hoje.strftime("%m/%Y")
 
 
+def valores_do_formulario(modulo, registro):
+    """O que está salvo, no formato brasileiro, para preencher um formulário."""
+    valores = dict(registro)
+    campo = modulo["campo_valor"]
+    valores[campo] = formatar_decimal(valores[campo])
+    if "quantidade" in valores:
+        valores["quantidade"] = valores["quantidade"] or ""
+    return valores
+
+
 def montar_itens(modulo, linhas):
     """Prepara os registros de um módulo para aparecerem na lista da tela."""
     itens = []
@@ -389,8 +400,36 @@ def montar_itens(modulo, linhas):
             "valor": formatar_brl(linha[modulo["campo_valor"]]),
             "data": formatar_data(linha["criado_em"]),
             "criado_em": linha["criado_em"],  # usado só para ordenar
+            # usados pelo formulário da janela flutuante
+            "campo_valor": modulo["campo_valor"],
+            "valores": valores_do_formulario(modulo, linha),
+            "listas": FORMULARIOS[modulo["tabela"]][2],
         })
     return itens
+
+
+def montar_grafico(modulo, linhas):
+    """Soma por categoria (nas metas, por tipo) para desenhar as barras."""
+    campo = "tipo" if modulo["id"] == "metas" else "categoria"
+    somas = {}
+    for linha in linhas:
+        somas[linha[campo]] = somas.get(linha[campo], 0) + Decimal(linha[modulo["campo_valor"]])
+    maiores = sorted(somas.items(), key=lambda par: par[1], reverse=True)[:7]
+    return [{
+        "rotulo": nome,
+        "valor": formatar_brl(soma),
+        "altura": max(8, int(soma * 100 / maiores[0][1])),  # a maior barra vale 100%
+    } for nome, soma in maiores]
+
+
+def montar_estatisticas(modulo, linhas):
+    """Quantidade, média e maior valor do período."""
+    valores = [Decimal(linha[modulo["campo_valor"]]) for linha in linhas]
+    return {
+        "quantidade": len(valores),
+        "media": formatar_brl(sum(valores) / len(valores) if valores else 0),
+        "maior": formatar_brl(max(valores, default=0)),
+    }
 
 
 def montar_resumo(filtro):
@@ -516,6 +555,8 @@ def extratos(tipo):
         carteira=carteira,
         itens=montar_itens(modulo, linhas),
         total=formatar_brl(somar(linhas, modulo["campo_valor"])),
+        grafico=montar_grafico(modulo, linhas),
+        estatisticas=montar_estatisticas(modulo, linhas),
     )
 
 
@@ -666,6 +707,14 @@ FORMULARIOS = {
 FORMATO_DO_ID = re.compile(r"[A-Za-z0-9]{1,40}")
 
 
+def pagina_de_volta(tipo):
+    """Volta para a lista de onde a pessoa veio: a categoria ou os Relatórios."""
+    periodo = request.args.get("periodo")
+    if request.args.get("origem") == "relatorios":
+        return url_for("relatorios", periodo=periodo)
+    return url_for("extratos", tipo=tipo, periodo=periodo)
+
+
 def buscar_registro(tipo, registro_id):
     """Devolve o módulo e o registro. Responde 404 se algum não existir."""
     modulo = buscar_modulo(tipo)
@@ -681,7 +730,7 @@ def buscar_registro(tipo, registro_id):
 def editar(tipo, registro_id):
     modulo, registro = buscar_registro(tipo, registro_id)
     leitor, arquivo, listas = FORMULARIOS[modulo["tabela"]]
-    voltar = url_for("extratos", tipo=tipo, periodo=request.args.get("periodo"))
+    voltar = pagina_de_volta(tipo)
 
     if request.method == "POST":
         try:
@@ -692,12 +741,7 @@ def editar(tipo, registro_id):
             flash(str(erro), "erro")
         valores = request.form
     else:
-        # Preenche o formulário com o que está salvo, no formato brasileiro
-        valores = dict(registro)
-        campo = modulo["campo_valor"]
-        valores[campo] = formatar_decimal(valores[campo])
-        if "quantidade" in valores:
-            valores["quantidade"] = valores["quantidade"] or ""
+        valores = valores_do_formulario(modulo, registro)
 
     return render_template(
         arquivo, tela="extrato", valores=valores, voltar=voltar,
@@ -711,7 +755,7 @@ def editar(tipo, registro_id):
 def excluir(tipo, registro_id):
     """O GET só pergunta. Apagar exige o POST com o token do formulário."""
     modulo, registro = buscar_registro(tipo, registro_id)
-    voltar = url_for("extratos", tipo=tipo, periodo=request.args.get("periodo"))
+    voltar = pagina_de_volta(tipo)
 
     if request.method == "POST":
         banco.excluir(modulo["tabela"], registro_id)

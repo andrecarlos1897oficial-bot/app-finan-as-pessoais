@@ -6,12 +6,12 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block titulo %}{{ app_nome }}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}?v=2">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=41">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=45">
   <script src="{{ url_for('static', filename='app.js') }}?v=33" defer></script>
   {% block head %}{% endblock %}
 </head>
 {% set add_sheet_open = request.endpoint == 'dashboard' and request.args.get('painel') == 'adicionar' %}
-<body data-add-sheet="{{ 'true' if add_sheet_open else 'false' }}">
+<body class="{% block classe_corpo %}{% endblock %}" data-add-sheet="{{ 'true' if add_sheet_open else 'false' }}">
   <a class="pular-link" href="#conteudo" {% if add_sheet_open %}inert aria-hidden="true"{% endif %}>Pular para o conteúdo</a>
 
   <div class="app">
