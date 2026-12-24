@@ -173,6 +173,41 @@ def listar(tabela, prefixo_data=None):
     return get_db().execute(sql, parametros).fetchall()
 
 
+def obter(tabela, registro_id):
+    """Um registro pelo id, ou None se não existir."""
+    if tabela not in COLUNAS:
+        raise ValueError("Tabela desconhecida: %s" % tabela)
+    if usa_firebase():
+        return db_firebase.obter(tabela, registro_id, demo_atual())
+    sql = "SELECT * FROM %s WHERE id = ?" % tabela
+    return get_db().execute(sql, (registro_id,)).fetchone()
+
+
+def atualizar(tabela, registro_id, dados):
+    """Muda as colunas enviadas. A data do lançamento não muda."""
+    if tabela not in COLUNAS:
+        raise ValueError("Tabela desconhecida: %s" % tabela)
+    colunas = [c for c in COLUNAS[tabela] if c in dados and c != "criado_em"]
+    if usa_firebase():
+        return db_firebase.atualizar(
+            tabela, registro_id, {c: dados[c] for c in colunas}, demo_atual())
+
+    sql = "UPDATE %s SET %s WHERE id = ?" % (tabela, ", ".join(c + " = ?" for c in colunas))
+    db = get_db()
+    db.execute(sql, [dados[c] for c in colunas] + [registro_id])
+    db.commit()
+
+
+def excluir(tabela, registro_id):
+    if tabela not in COLUNAS:
+        raise ValueError("Tabela desconhecida: %s" % tabela)
+    if usa_firebase():
+        return db_firebase.excluir(tabela, registro_id, demo_atual())
+    db = get_db()
+    db.execute("DELETE FROM %s WHERE id = ?" % tabela, (registro_id,))
+    db.commit()
+
+
 def obter_cotacao(ticker):
     """Última cotação salva do ticker, ou None."""
     if usa_firebase():

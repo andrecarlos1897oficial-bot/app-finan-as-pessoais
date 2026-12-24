@@ -1846,3 +1846,8 @@ code { overflow-wrap: anywhere; }
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Editar e excluir nas listas */
+.item-extrato-acoes { display: flex; gap: 16px; }
+.item-extrato-acoes a { padding: 6px 0; font-size: 13px; font-weight: 600; }
+.botao-perigo + .botao-secundario { margin-top: 12px; }

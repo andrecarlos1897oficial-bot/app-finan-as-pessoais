@@ -58,7 +58,20 @@ def listar(tabela, prefixo_data=None, demo_id=None):
         consulta = consulta.where(filter=FieldFilter("criado_em", ">=", prefixo_data))
         consulta = consulta.where(filter=FieldFilter("criado_em", "<", prefixo_data + "~"))
     consulta = consulta.order_by("criado_em", direction="DESCENDING")
-    return [documento.to_dict() for documento in consulta.stream()]
+    return [{**documento.to_dict(), "id": documento.id} for documento in consulta.stream()]
+
+
+def obter(tabela, registro_id, demo_id=None):
+    documento = raiz(demo_id).collection(tabela).document(registro_id).get()
+    return {**documento.to_dict(), "id": documento.id} if documento.exists else None
+
+
+def atualizar(tabela, registro_id, dados, demo_id=None):
+    raiz(demo_id).collection(tabela).document(registro_id).update(dados)
+
+
+def excluir(tabela, registro_id, demo_id=None):
+    raiz(demo_id).collection(tabela).document(registro_id).delete()
 
 
 def obter_cotacao(ticker, demo_id=None):

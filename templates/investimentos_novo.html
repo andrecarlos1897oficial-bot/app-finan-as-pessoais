@@ -1,19 +1,20 @@
 {% extends "base.html" %}
-{% block titulo %}Novo investimento · {{ app_nome }}{% endblock %}
+{% block titulo %}{{ 'Editar investimento' if acao else 'Novo investimento' }} · {{ app_nome }}{% endblock %}
 {% from "_reference_components.html" import form_header, campo_valor, grade_categorias %}
 
 {% block conteudo %}
-<form class="cartao formulario cor-investimentos" method="post" action="{{ url_for('novo_investimento') }}">
+{% set valores = valores if valores is defined else request.form %}
+<form class="cartao formulario cor-investimentos" method="post" action="{{ acao or url_for('novo_investimento') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ form_header('Novo investimento', url_for('adicionar')) }}
+  {{ form_header('Editar investimento' if acao else 'Novo investimento', voltar or url_for('adicionar')) }}
 
   {{ campo_valor('valor', 'Valor do aporte', 'O aporte entra nas reservas do resumo.',
-                 request.form.get('valor', '')) }}
+                 valores.get('valor', '')) }}
 
   <div class="campo">
     <label for="ativo">Código do ativo (opcional)</label>
     <input id="ativo" name="ativo" type="text" list="ativos-sugeridos" maxlength="80"
-           placeholder="Ex.: PETR4, Tesouro Selic 2029" value="{{ request.form.get('ativo', '') }}">
+           placeholder="Ex.: PETR4, Tesouro Selic 2029" value="{{ valores.get('ativo', '') }}">
     <datalist id="ativos-sugeridos">
       <option value="PETR4"></option>
       <option value="VALE3"></option>
@@ -31,12 +32,12 @@
   <div class="campo">
     <label for="quantidade">Quantidade de cotas (opcional)</label>
     <input id="quantidade" name="quantidade" type="text" inputmode="numeric" maxlength="9"
-           placeholder="Ex.: 10" value="{{ request.form.get('quantidade', '') }}">
+           placeholder="Ex.: 10" value="{{ valores.get('quantidade', '') }}">
     <p class="ajuda">Usada para calcular quanto sua posição vale hoje.</p>
   </div>
 
-  {{ grade_categorias('categoria', 'Tipo de investimento', categorias, request.form.get('categoria')) }}
+  {{ grade_categorias('categoria', 'Tipo de investimento', categorias, valores.get('categoria')) }}
 
-  <button class="botao formulario-cta" type="submit">Salvar investimento</button>
+  <button class="botao formulario-cta" type="submit">{{ 'Salvar alterações' if acao else 'Salvar investimento' }}</button>
 </form>
 {% endblock %}

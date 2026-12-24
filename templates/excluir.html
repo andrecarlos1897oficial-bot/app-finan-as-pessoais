@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Excluir lançamento · {{ app_nome }}{% endblock %}
+{% from "_reference_components.html" import form_header %}
+
+{% block conteudo %}
+<form class="cartao formulario cor-{{ modulo.id }}" method="post" action="{{ acao }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ form_header('Excluir lançamento', voltar) }}
+
+  <p><strong>{{ item.titulo }}</strong>{% if item.subtitulo %} · {{ item.subtitulo }}{% endif %}</p>
+  <p>{{ item.valor }} em {{ item.data }}</p>
+  <p class="ajuda">Depois de excluir, não é possível recuperar.</p>
+
+  <button class="botao-perigo" type="submit" data-enviando="Excluindo...">Excluir</button>
+  <a class="botao-secundario" href="{{ voltar }}">Cancelar</a>
+</form>
+{% endblock %}

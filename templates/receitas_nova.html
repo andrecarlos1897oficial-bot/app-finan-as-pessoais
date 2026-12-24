@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% block titulo %}Nova receita · {{ app_nome }}{% endblock %}
+{% block titulo %}{{ 'Editar receita' if acao else 'Nova receita' }} · {{ app_nome }}{% endblock %}
 {% from "_reference_components.html" import form_header, campo_valor, grade_categorias %}
 
 {% block conteudo %}
-<form class="cartao formulario cor-entradas" method="post" action="{{ url_for('nova_receita') }}">
+{% set valores = valores if valores is defined else request.form %}
+<form class="cartao formulario cor-entradas" method="post" action="{{ acao or url_for('nova_receita') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ form_header('Nova receita', url_for('adicionar')) }}
+  {{ form_header('Editar receita' if acao else 'Nova receita', voltar or url_for('adicionar')) }}
 
   {{ campo_valor('valor', 'Valor da receita', 'Use vírgula para os centavos, por exemplo 1500,00.',
-                 request.form.get('valor', '')) }}
+                 valores.get('valor', '')) }}
 
-  {{ grade_categorias('categoria', 'Categoria', categorias, request.form.get('categoria')) }}
+  {{ grade_categorias('categoria', 'Categoria', categorias, valores.get('categoria')) }}
 
-  <button class="botao formulario-cta" type="submit">Salvar receita</button>
+  <button class="botao formulario-cta" type="submit">{{ 'Salvar alterações' if acao else 'Salvar receita' }}</button>
 </form>
 {% endblock %}

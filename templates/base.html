@@ -6,8 +6,8 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block titulo %}{{ app_nome }}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}?v=2">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=40">
-  <script src="{{ url_for('static', filename='app.js') }}?v=32" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=41">
+  <script src="{{ url_for('static', filename='app.js') }}?v=33" defer></script>
   {% block head %}{% endblock %}
 </head>
 {% set add_sheet_open = request.endpoint == 'dashboard' and request.args.get('painel') == 'adicionar' %}

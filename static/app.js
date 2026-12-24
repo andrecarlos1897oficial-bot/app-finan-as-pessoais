@@ -200,7 +200,7 @@
       if (botao) {
         botao.disabled = true;
         botao.setAttribute("aria-busy", "true");
-        botao.textContent = "Salvando...";
+        botao.textContent = botao.getAttribute("data-enviando") || "Salvando...";
       }
     });
   }

@@ -1,23 +1,24 @@
 {% extends "base.html" %}
-{% block titulo %}Nova meta · {{ app_nome }}{% endblock %}
+{% block titulo %}{{ 'Editar meta' if acao else 'Nova meta' }} · {{ app_nome }}{% endblock %}
 {% from "_reference_components.html" import form_header, campo_valor, grade_categorias %}
 
 {% block conteudo %}
-<form class="cartao formulario cor-metas" method="post" action="{{ url_for('nova_meta') }}">
+{% set valores = valores if valores is defined else request.form %}
+<form class="cartao formulario cor-metas" method="post" action="{{ acao or url_for('nova_meta') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ form_header('Nova meta', url_for('adicionar')) }}
+  {{ form_header('Editar meta' if acao else 'Nova meta', voltar or url_for('adicionar')) }}
 
   <div class="campo">
     <label for="nome">Nome da meta</label>
     <input id="nome" name="nome" type="text" maxlength="60" required
-           placeholder="Ex.: Comprar carro" value="{{ request.form.get('nome', '') }}">
+           placeholder="Ex.: Comprar carro" value="{{ valores.get('nome', '') }}">
   </div>
 
   {{ campo_valor('valor_total', 'Valor total da meta', 'Valor total que você quer alcançar.',
-                 request.form.get('valor_total', '')) }}
+                 valores.get('valor_total', '')) }}
 
-  {{ grade_categorias('tipo', 'Tipo de meta', tipos, request.form.get('tipo')) }}
+  {{ grade_categorias('tipo', 'Tipo de meta', tipos, valores.get('tipo')) }}
 
-  <button class="botao formulario-cta" type="submit">Salvar meta</button>
+  <button class="botao formulario-cta" type="submit">{{ 'Salvar alterações' if acao else 'Salvar meta' }}</button>
 </form>
 {% endblock %}

@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% block titulo %}Nova despesa · {{ app_nome }}{% endblock %}
+{% block titulo %}{{ 'Editar despesa' if acao else 'Nova despesa' }} · {{ app_nome }}{% endblock %}
 {% from "_reference_components.html" import form_header, campo_valor, grade_categorias %}
 
 {% block conteudo %}
-<form class="cartao formulario cor-saidas" method="post" action="{{ url_for('nova_despesa') }}">
+{% set valores = valores if valores is defined else request.form %}
+<form class="cartao formulario cor-saidas" method="post" action="{{ acao or url_for('nova_despesa') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  {{ form_header('Nova despesa', url_for('adicionar')) }}
+  {{ form_header('Editar despesa' if acao else 'Nova despesa', voltar or url_for('adicionar')) }}
 
   {{ campo_valor('valor', 'Valor da despesa', 'Use vírgula para os centavos, por exemplo 89,90.',
-                 request.form.get('valor', '')) }}
+                 valores.get('valor', '')) }}
 
-  {{ grade_categorias('categoria', 'Categoria', categorias, request.form.get('categoria')) }}
+  {{ grade_categorias('categoria', 'Categoria', categorias, valores.get('categoria')) }}
 
-  <button class="botao formulario-cta" type="submit">Salvar despesa</button>
+  <button class="botao formulario-cta" type="submit">{{ 'Salvar alterações' if acao else 'Salvar despesa' }}</button>
 </form>
 {% endblock %}

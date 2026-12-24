@@ -8,12 +8,13 @@
 
 {% block conteudo %}
 <div class="funcao-topo-nav">
-  <a class="funcao-voltar" href="{{ url_for('dashboard', periodo=periodo) }}">
+  <a class="funcao-voltar" href="{{ url_for('dashboard', periodo=periodo if periodo != 'todos' else 'anual') }}">
     <span aria-hidden="true">←</span> Painel
   </a>
   {{ alternador(periodo,
                 url_for('extratos', tipo=modulo.tipo, periodo='mensal'),
-                url_for('extratos', tipo=modulo.tipo, periodo='anual')) }}
+                url_for('extratos', tipo=modulo.tipo, periodo='anual'),
+                url_for('extratos', tipo=modulo.tipo, periodo='todos')) }}
 </div>
 
 <section class="cartao funcao-cartao cor-{{ modulo.id }}" aria-labelledby="titulo-extrato">

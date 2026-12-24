@@ -176,7 +176,7 @@ ROTAS_PUBLICAS = ("entrar", "iniciar_teste", "limpar_testes", "static")
 ROTAS_DO_TESTE = (
     "dashboard", "relatorios", "extratos", "adicionar", "nova_receita", "nova_despesa",
     "novo_investimento", "nova_meta", "novo_orcamento", "configuracoes",
-    "alternar_tema", "exportar_csv", "exportar_pdf", "logout",
+    "alternar_tema", "exportar_csv", "exportar_pdf", "logout", "editar", "excluir",
 )
 
 
@@ -192,7 +192,11 @@ def exigir_login():
     # Endereço recusado (TRUSTED_HOSTS): deixa o Flask responder com o erro 400
     if getattr(request.routing_exception, "code", None) == 400:
         return None
-    if not app.config["SENHA"] or request.endpoint in ROTAS_PUBLICAS:
+    if not app.config["SENHA"]:
+        # Sem senha não há modo de teste: um cookie antigo de teste é descartado
+        session.pop("demo", None)
+        return None
+    if request.endpoint in ROTAS_PUBLICAS:
         return None
     if esta_logado():
         return None
@@ -376,6 +380,8 @@ def montar_itens(modulo, linhas):
         if modulo["campo_subtitulo"]:
             subtitulo = linha[modulo["campo_subtitulo"]]
         itens.append({
+            "id": linha["id"],
+            "tipo": modulo["tipo"],
             "modulo": modulo["id"],
             "etiqueta": modulo["etiqueta"],
             "titulo": linha[modulo["campo_titulo"]],
@@ -480,17 +486,22 @@ def relatorios():
     )
 
 
+def buscar_modulo(tipo):
+    """Módulo pelo nome que aparece no endereço. Responde 404 se não existir."""
+    for modulo in MODULOS:
+        if modulo["tipo"] == tipo:
+            return modulo
+    abort(404)
+
+
 @app.route("/extratos/<tipo>")
 def extratos(tipo):
     """Lista completa de um módulo. Ex.: /extratos/receitas"""
-    modulo = None
-    for opcao in MODULOS:
-        if opcao["tipo"] == tipo:
-            modulo = opcao
-    if modulo is None:
-        abort(404)
-
+    modulo = buscar_modulo(tipo)
     periodo, filtro, texto_periodo = ler_periodo()
+    # "Tudo" mostra também o que foi lançado em anos anteriores
+    if request.args.get("periodo") == "todos":
+        periodo, filtro, texto_periodo = "todos", None, "todo o período"
     linhas = banco.listar(modulo["tabela"], filtro)
 
     # A carteira usa todos os aportes, não só os do período escolhido
@@ -518,18 +529,57 @@ def adicionar():
     return render_template("adicionar.html", tela="adicionar")
 
 
+# Cada função lê e valida um formulário. Servem para criar e para editar.
+
+def ler_receita():
+    return {
+        "valor": str(parse_valor(request.form.get("valor"))),
+        "categoria": escolher_categoria(request.form.get("categoria"), CATEGORIAS_RECEITA),
+    }
+
+
+def ler_despesa():
+    return {
+        "valor": str(parse_valor(request.form.get("valor"))),
+        "categoria": escolher_categoria(request.form.get("categoria"), CATEGORIAS_DESPESA),
+    }
+
+
+def ler_investimento():
+    return {
+        "valor": str(parse_valor(request.form.get("valor"))),
+        "categoria": escolher_categoria(
+            request.form.get("categoria"), CATEGORIAS_INVESTIMENTO),
+        "ativo": limpar_texto(
+            request.form.get("ativo"), "o nome do ativo", maximo=80, obrigatorio=False),
+        "quantidade": parse_quantidade(request.form.get("quantidade")),
+    }
+
+
+def ler_meta():
+    return {
+        "nome": limpar_texto(request.form.get("nome"), "o nome da meta"),
+        "valor_total": str(parse_valor(request.form.get("valor_total"))),
+        "tipo": escolher_categoria(request.form.get("tipo"), TIPOS_META, "um tipo"),
+    }
+
+
+def ler_orcamento():
+    return {
+        "nome": limpar_texto(request.form.get("nome"), "o nome do orçamento"),
+        "valor": str(parse_valor(request.form.get("valor"))),
+        "categoria": escolher_categoria(request.form.get("categoria"), CATEGORIAS_ORCAMENTO),
+    }
+
+
 @app.route("/receitas/nova", methods=["GET", "POST"])
 def nova_receita():
     if request.method == "POST":
         try:
-            valor = parse_valor(request.form.get("valor"))
-            categoria = escolher_categoria(request.form.get("categoria"), CATEGORIAS_RECEITA)
-            banco.inserir("receitas", {
-                "valor": str(valor),
-                "categoria": categoria,
-                "criado_em": banco.agora_iso(),
-            })
-            flash(f"Receita de {formatar_brl(valor)} salva em {categoria}.", "sucesso")
+            dados = ler_receita()
+            dados["criado_em"] = banco.agora_iso()
+            banco.inserir("receitas", dados)
+            flash(f"Receita de {formatar_brl(dados['valor'])} salva em {dados['categoria']}.", "sucesso")
             return redirect(url_for("nova_receita"))
         except ErroValidacao as erro:
             flash(str(erro), "erro")
@@ -541,14 +591,10 @@ def nova_receita():
 def nova_despesa():
     if request.method == "POST":
         try:
-            valor = parse_valor(request.form.get("valor"))
-            categoria = escolher_categoria(request.form.get("categoria"), CATEGORIAS_DESPESA)
-            banco.inserir("despesas", {
-                "valor": str(valor),
-                "categoria": categoria,
-                "criado_em": banco.agora_iso(),
-            })
-            flash(f"Despesa de {formatar_brl(valor)} salva em {categoria}.", "sucesso")
+            dados = ler_despesa()
+            dados["criado_em"] = banco.agora_iso()
+            banco.inserir("despesas", dados)
+            flash(f"Despesa de {formatar_brl(dados['valor'])} salva em {dados['categoria']}.", "sucesso")
             return redirect(url_for("nova_despesa"))
         except ErroValidacao as erro:
             flash(str(erro), "erro")
@@ -560,43 +606,25 @@ def nova_despesa():
 def novo_investimento():
     if request.method == "POST":
         try:
-            valor = parse_valor(request.form.get("valor"))
-            categoria = escolher_categoria(request.form.get("categoria"), CATEGORIAS_INVESTIMENTO)
-            ativo = limpar_texto(
-                request.form.get("ativo"), "o nome do ativo", maximo=80, obrigatorio=False
-            )
-            quantidade = parse_quantidade(request.form.get("quantidade"))
-            banco.inserir("investimentos", {
-                "valor": str(valor),
-                "categoria": categoria,
-                "ativo": ativo,
-                "quantidade": quantidade,
-                "criado_em": banco.agora_iso(),
-            })
-            flash(f"Aporte de {formatar_brl(valor)} confirmado em {categoria}.", "sucesso")
+            dados = ler_investimento()
+            dados["criado_em"] = banco.agora_iso()
+            banco.inserir("investimentos", dados)
+            flash(f"Aporte de {formatar_brl(dados['valor'])} confirmado em {dados['categoria']}.", "sucesso")
             return redirect(url_for("novo_investimento"))
         except ErroValidacao as erro:
             flash(str(erro), "erro")
 
-    return render_template(
-        "investimentos_novo.html", tela="adicionar", categorias=CATEGORIAS_INVESTIMENTO
-    )
+    return render_template("investimentos_novo.html", tela="adicionar", categorias=CATEGORIAS_INVESTIMENTO)
 
 
 @app.route("/metas/nova", methods=["GET", "POST"])
 def nova_meta():
     if request.method == "POST":
         try:
-            nome = limpar_texto(request.form.get("nome"), "o nome da meta")
-            valor = parse_valor(request.form.get("valor_total"))
-            tipo = escolher_categoria(request.form.get("tipo"), TIPOS_META, "um tipo")
-            banco.inserir("metas", {
-                "nome": nome,
-                "valor_total": str(valor),
-                "tipo": tipo,
-                "criado_em": banco.agora_iso(),
-            })
-            flash(f'Meta "{nome}" criada com objetivo de {formatar_brl(valor)}.', "sucesso")
+            dados = ler_meta()
+            dados["criado_em"] = banco.agora_iso()
+            banco.inserir("metas", dados)
+            flash(f'Meta "{dados["nome"]}" criada com objetivo de {formatar_brl(dados["valor_total"])}.', "sucesso")
             return redirect(url_for("nova_meta"))
         except ErroValidacao as erro:
             flash(str(erro), "erro")
@@ -608,22 +636,93 @@ def nova_meta():
 def novo_orcamento():
     if request.method == "POST":
         try:
-            nome = limpar_texto(request.form.get("nome"), "o nome do orçamento")
-            valor = parse_valor(request.form.get("valor"))
-            categoria = escolher_categoria(request.form.get("categoria"), CATEGORIAS_ORCAMENTO)
-            banco.inserir("orcamentos", {
-                "nome": nome,
-                "valor": str(valor),
-                "categoria": categoria,
-                "criado_em": banco.agora_iso(),
-            })
-            flash(f'Orçamento "{nome}" de {formatar_brl(valor)} confirmado.', "sucesso")
+            dados = ler_orcamento()
+            dados["criado_em"] = banco.agora_iso()
+            banco.inserir("orcamentos", dados)
+            flash(f'Orçamento "{dados["nome"]}" de {formatar_brl(dados["valor"])} confirmado.', "sucesso")
             return redirect(url_for("novo_orcamento"))
         except ErroValidacao as erro:
             flash(str(erro), "erro")
 
+    return render_template("orcamentos_novo.html", tela="adicionar", categorias=CATEGORIAS_ORCAMENTO)
+
+
+# ---------------------------------------------------------------------------
+# Editar e excluir um lançamento
+# ---------------------------------------------------------------------------
+
+# tabela -> (função que valida, arquivo do formulário, listas que ele usa)
+FORMULARIOS = {
+    "receitas": (ler_receita, "receitas_nova.html", {"categorias": CATEGORIAS_RECEITA}),
+    "despesas": (ler_despesa, "despesas_nova.html", {"categorias": CATEGORIAS_DESPESA}),
+    "investimentos": (ler_investimento, "investimentos_novo.html",
+                      {"categorias": CATEGORIAS_INVESTIMENTO}),
+    "metas": (ler_meta, "metas_nova.html", {"tipos": TIPOS_META}),
+    "orcamentos": (ler_orcamento, "orcamentos_novo.html",
+                   {"categorias": CATEGORIAS_ORCAMENTO}),
+}
+
+# Número (SQLite) ou código de letras e números (Firestore)
+FORMATO_DO_ID = re.compile(r"[A-Za-z0-9]{1,40}")
+
+
+def buscar_registro(tipo, registro_id):
+    """Devolve o módulo e o registro. Responde 404 se algum não existir."""
+    modulo = buscar_modulo(tipo)
+    registro = None
+    if FORMATO_DO_ID.fullmatch(registro_id):
+        registro = banco.obter(modulo["tabela"], registro_id)
+    if registro is None:
+        abort(404)
+    return modulo, registro
+
+
+@app.route("/extratos/<tipo>/<registro_id>/editar", methods=["GET", "POST"])
+def editar(tipo, registro_id):
+    modulo, registro = buscar_registro(tipo, registro_id)
+    leitor, arquivo, listas = FORMULARIOS[modulo["tabela"]]
+    voltar = url_for("extratos", tipo=tipo, periodo=request.args.get("periodo"))
+
+    if request.method == "POST":
+        try:
+            banco.atualizar(modulo["tabela"], registro_id, leitor())
+            flash("Alterações salvas.", "sucesso")
+            return redirect(voltar)
+        except ErroValidacao as erro:
+            flash(str(erro), "erro")
+        valores = request.form
+    else:
+        # Preenche o formulário com o que está salvo, no formato brasileiro
+        valores = dict(registro)
+        campo = modulo["campo_valor"]
+        valores[campo] = formatar_decimal(valores[campo])
+        if "quantidade" in valores:
+            valores["quantidade"] = valores["quantidade"] or ""
+
     return render_template(
-        "orcamentos_novo.html", tela="adicionar", categorias=CATEGORIAS_ORCAMENTO
+        arquivo, tela="extrato", valores=valores, voltar=voltar,
+        acao=url_for("editar", tipo=tipo, registro_id=registro_id,
+                     periodo=request.args.get("periodo")),
+        **listas,
+    )
+
+
+@app.route("/extratos/<tipo>/<registro_id>/excluir", methods=["GET", "POST"])
+def excluir(tipo, registro_id):
+    """O GET só pergunta. Apagar exige o POST com o token do formulário."""
+    modulo, registro = buscar_registro(tipo, registro_id)
+    voltar = url_for("extratos", tipo=tipo, periodo=request.args.get("periodo"))
+
+    if request.method == "POST":
+        banco.excluir(modulo["tabela"], registro_id)
+        flash("Lançamento excluído.", "sucesso")
+        return redirect(voltar)
+
+    return render_template(
+        "excluir.html", tela="extrato", modulo=modulo, voltar=voltar,
+        item=montar_itens(modulo, [registro])[0],
+        acao=url_for("excluir", tipo=tipo, registro_id=registro_id,
+                     periodo=request.args.get("periodo")),
     )
 
 

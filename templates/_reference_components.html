@@ -1,6 +1,6 @@
 {% macro form_header(title, back_url) %}
   <section class="secao formulario-cabecalho">
-    <a class="voltar" href="{{ back_url }}" aria-label="Voltar para opções de lançamento">
+    <a class="voltar" href="{{ back_url }}" aria-label="Voltar">
       <span aria-hidden="true">←</span>
     </a>
     <div class="formulario-cabecalho-titulo">
@@ -141,10 +141,11 @@
 {% endmacro %}
 
 {# Botões Mensal / Anual. #}
-{% macro alternador(periodo, link_mensal, link_anual) %}
+{% macro alternador(periodo, link_mensal, link_anual, link_todos=None) %}
   <div class="alternador" role="group" aria-label="Período">
     <a href="{{ link_mensal }}" {% if periodo == 'mensal' %}class="ativo" aria-current="true"{% endif %}>Mensal</a>
     <a href="{{ link_anual }}" {% if periodo == 'anual' %}class="ativo" aria-current="true"{% endif %}>Anual</a>
+    {% if link_todos %}<a href="{{ link_todos }}" {% if periodo == 'todos' %}class="ativo" aria-current="true"{% endif %}>Tudo</a>{% endif %}
   </div>
 {% endmacro %}
 
@@ -176,6 +177,12 @@
           <span class="item-extrato-data">
             {% if etiqueta %}<span class="mov-tag">{{ item.etiqueta }}</span>{% endif %}
             {{ item.data }}
+          </span>
+          <span class="item-extrato-acoes">
+            <a href="{{ url_for('editar', tipo=item.tipo, registro_id=item.id, periodo=request.args.get('periodo')) }}"
+               aria-label="Editar {{ item.titulo }} de {{ item.valor }}">Editar</a>
+            <a class="text-neg" href="{{ url_for('excluir', tipo=item.tipo, registro_id=item.id, periodo=request.args.get('periodo')) }}"
+               aria-label="Excluir {{ item.titulo }} de {{ item.valor }}">Excluir</a>
           </span>
         </div>
         <strong class="item-extrato-valor">{{ item.valor }}</strong>
