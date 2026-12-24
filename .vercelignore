@@ -11,3 +11,4 @@ instance/
 *firebase-adminsdk*.json
 serviceAccount*.json
 service-account*.json
+client_secret*.json

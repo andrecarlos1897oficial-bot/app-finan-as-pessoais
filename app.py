@@ -26,6 +26,7 @@ from flask import (
 
 import db as banco
 import db_firebase
+import login_google
 from cotacoes import montar_carteira
 from categorias import (
     CATEGORIAS_DESPESA, CATEGORIAS_INVESTIMENTO, CATEGORIAS_ORCAMENTO,
@@ -76,6 +77,9 @@ app.config["DATABASE"] = os.environ.get(
 )
 # Banco permanente: ligado quando existe a chave do Firebase
 app.config["FIREBASE"] = os.environ.get("FIREBASE_CREDENTIALS", "")
+# Entrar com o Google (opcional)
+for nome in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_EMAILS"):
+    app.config[nome] = os.environ.get(nome, "")
 # Os testes desligam isto para não acessar a internet
 app.config["COTACOES"] = True
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -97,6 +101,7 @@ else:
     app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost"] + extras.split()
 
 banco.init_app(app)
+login_google.iniciar(app)
 with app.app_context():
     banco.init_db()
 
@@ -166,13 +171,20 @@ def esta_logado():
     """O prazo conta da entrada e não se renova, mesmo com o app em uso."""
     if session.get("login") != marca_da_senha():
         return False
+    # Quem entrou pelo Google perde o acesso se o e-mail sair da lista
+    email = session.get("google")
+    if email and email not in login_google.emails_liberados(app.config):
+        return False
     return time.time() - session.get("entrou_em", 0) < DURACAO_DO_LOGIN
 
 
 @app.before_request
 def exigir_login():
     """Com FINANCAS_SENHA definida, só a tela de entrar fica aberta."""
-    if not app.config["SENHA"] or request.endpoint in ("entrar", "static"):
+    # Endereço recusado (TRUSTED_HOSTS): deixa o Flask responder com o erro 400
+    if getattr(request.routing_exception, "code", None) == 400:
+        return None
+    if not app.config["SENHA"] or request.endpoint in ("entrar", "entrar_google", "google_retorno", "static"):
         return None
     if esta_logado():
         return None
@@ -197,11 +209,7 @@ def entrar():
         elif secrets.compare_digest(
                 request.form.get("senha", "").encode(), app.config["SENHA"].encode()):
             TENTATIVAS.pop(quem, None)
-            session.clear()
-            session.permanent = True
-            session["login"] = marca_da_senha()
-            session["entrou_em"] = time.time()
-            return redirect(url_for("dashboard"))
+            return abrir_sessao()
         else:
             # Apaga os erros vencidos, para a lista não crescer sem parar
             for endereco in list(TENTATIVAS):
@@ -210,7 +218,49 @@ def entrar():
             TENTATIVAS[quem] = erros + [time.time()]
             flash("Senha incorreta.", "erro")
 
-    return render_template("entrar.html", tela="entrar")
+    return render_template(
+        "entrar.html", tela="entrar", com_google=login_google.ativo(app.config))
+
+
+def abrir_sessao(email_google=""):
+    """Começa uma sessão nova depois que a pessoa provou quem é."""
+    session.clear()
+    session.permanent = True
+    session["login"] = marca_da_senha()
+    session["entrou_em"] = time.time()
+    if email_google:
+        session["google"] = email_google
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/entrar/google")
+def entrar_google():
+    if not login_google.ativo(app.config):
+        abort(404)
+    endereco = url_for(
+        "google_retorno", _external=True,
+        _scheme="https" if app.config["NA_INTERNET"] else "http")
+    return login_google.oauth.google.authorize_redirect(endereco, prompt="select_account")
+
+
+@app.route("/entrar/google/retorno")
+def google_retorno():
+    """O Google volta para cá depois que a pessoa escolhe a conta."""
+    if not login_google.ativo(app.config):
+        abort(404)
+    try:
+        # Confere o "state", troca o código e valida a assinatura do Google
+        token = login_google.oauth.google.authorize_access_token()
+    except Exception as erro:  # qualquer falha aqui significa: não entra
+        app.logger.warning("Login com Google falhou: %s", type(erro).__name__)
+        flash("Não foi possível entrar com o Google. Tente de novo.", "erro")
+        return redirect(url_for("entrar"))
+
+    email = login_google.email_do_token(token, app.config)
+    if not email:
+        flash("Esta conta do Google não tem acesso ao app.", "erro")
+        return redirect(url_for("entrar"))
+    return abrir_sessao(email)
 
 
 # ---------- Preferências ----------
@@ -572,15 +622,7 @@ def seguranca():
         tem_senha=bool(app.config["SENHA"]),
         chave_fixa=bool(os.environ.get("FINANCAS_SECRET_KEY")),
         banco_permanente=bool(app.config["FIREBASE"]),
-    )
-
-
-@app.route("/perfil/google")
-def google_login():
-    """Página que explica o que falta para o login com Google funcionar."""
-    return render_template(
-        "google_pendente.html", tela="perfil",
-        google_configurado=bool(os.environ.get("GOOGLE_CLIENT_ID")),
+        com_google=login_google.ativo(app.config),
     )
 
 
