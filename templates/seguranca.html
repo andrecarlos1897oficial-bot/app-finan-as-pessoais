@@ -14,6 +14,10 @@
       <span>Chave de sessão fixa</span>
       <strong class="{{ 'text-pos' if chave_fixa else 'text-neg' }}">{{ 'Configurada' if chave_fixa else 'Não configurada' }}</strong>
     </li>
+    <li class="item-extrato">
+      <span>Banco permanente</span>
+      <strong class="{{ 'text-pos' if banco_permanente else 'text-neg' }}">{{ 'Firebase' if banco_permanente else 'Não configurado' }}</strong>
+    </li>
   </ul>
 
   {% if not tem_senha %}

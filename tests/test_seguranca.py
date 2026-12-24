@@ -12,6 +12,7 @@ from cotacoes import eh_ticker
 class TesteSeguranca(unittest.TestCase):
     def setUp(self):
         app.config["SENHA"] = ""
+        app.config["FIREBASE"] = ""
         self.client = app.test_client()
         self.client.get("/")
         with self.client.session_transaction() as sessao:

@@ -7,3 +7,7 @@ instance/
 *.sqlite
 *.zip
 .claude/
+# Chave do Firebase (fica só na variável de ambiente)
+*firebase-adminsdk*.json
+serviceAccount*.json
+service-account*.json

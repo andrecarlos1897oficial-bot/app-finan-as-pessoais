@@ -13,3 +13,7 @@ venv/
 *.key
 *.pem
 secret_key.txt
+# Chave do Firebase (fica só na variável de ambiente)
+*firebase-adminsdk*.json
+serviceAccount*.json
+service-account*.json

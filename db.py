@@ -1,6 +1,7 @@
-"""Camada de acesso ao banco SQLite do app de finanças pessoais.
+"""Camada de acesso ao banco do app de finanças pessoais.
 
-Tudo que fala SQL vive aqui. As rotas do app.py só chamam estas funções.
+No computador usa SQLite. Com FIREBASE_CREDENTIALS definida, usa o Firestore
+(db_firebase.py). Tudo que fala SQL vive aqui. As rotas do app.py só chamam estas funções.
 Nível júnior: funções curtas, nomes claros, sem ORM e sem mágica.
 """
 
@@ -8,6 +9,7 @@ import sqlite3
 
 from flask import current_app, g
 
+import db_firebase
 from utils import agora
 
 ESQUEMA = """
@@ -103,6 +105,10 @@ def init_db():
     db.commit()
 
 
+def usa_firebase():
+    return bool(current_app.config.get("FIREBASE"))
+
+
 def init_app(app):
     app.teardown_appcontext(fechar_db)
 
@@ -113,6 +119,9 @@ def inserir(tabela, dados):
         raise ValueError("Tabela desconhecida: %s" % tabela)
 
     colunas = [c for c in COLUNAS[tabela] if c in dados]
+    if usa_firebase():
+        return db_firebase.inserir(tabela, {c: dados[c] for c in colunas})
+
     sql = "INSERT INTO %s (%s) VALUES (%s)" % (
         tabela,
         ", ".join(colunas),
@@ -128,6 +137,8 @@ def listar(tabela, prefixo_data=None):
     """Lista registros, opcionalmente filtrados por 'AAAA' ou 'AAAA-MM'."""
     if tabela not in COLUNAS:
         raise ValueError("Tabela desconhecida: %s" % tabela)
+    if usa_firebase():
+        return db_firebase.listar(tabela, prefixo_data)
 
     sql = "SELECT * FROM %s" % tabela
     parametros = []
@@ -136,6 +147,26 @@ def listar(tabela, prefixo_data=None):
         parametros.append(prefixo_data + "%")
     sql += " ORDER BY criado_em DESC, id DESC"
     return get_db().execute(sql, parametros).fetchall()
+
+
+def obter_cotacao(ticker):
+    """Última cotação salva do ticker, ou None."""
+    if usa_firebase():
+        return db_firebase.obter_cotacao(ticker)
+    return get_db().execute(
+        "SELECT dados, salvo_em FROM cotacoes WHERE ticker = ?", (ticker,)
+    ).fetchone()
+
+
+def salvar_cotacao(ticker, dados, salvo_em):
+    if usa_firebase():
+        return db_firebase.salvar_cotacao(ticker, dados, salvo_em)
+    db = get_db()
+    db.execute(
+        "INSERT OR REPLACE INTO cotacoes (ticker, dados, salvo_em) VALUES (?, ?, ?)",
+        (ticker, dados, salvo_em),
+    )
+    db.commit()
 
 
 def agora_iso():

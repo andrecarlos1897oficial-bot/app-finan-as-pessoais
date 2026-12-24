@@ -11,6 +11,7 @@ import db as banco
 from app import app
 
 app.config["SENHA"] = ""  # ignora a senha definida no computador
+app.config["FIREBASE"] = ""  # os testes nunca usam o banco real
 from utils import proteger_celula_csv
 
 

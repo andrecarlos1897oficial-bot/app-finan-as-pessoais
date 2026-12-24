@@ -16,6 +16,7 @@ class Base(unittest.TestCase):
         app.config["SENHA"] = ""
         app.config["NA_INTERNET"] = False
         app.config["CHAVE_DO_AMBIENTE"] = ""
+        app.config["FIREBASE"] = ""
         sistema.TENTATIVAS.clear()
         self.client = app.test_client()
 

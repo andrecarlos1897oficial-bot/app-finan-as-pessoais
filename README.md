@@ -70,6 +70,13 @@ banco temporário e não mexem nos seus dados.
   exige `FINANCAS_SECRET_KEY` (mínimo de 32 caracteres). O login vale 12 horas. Cinco erros bloqueiam por 5 minutos (em cada servidor),
   então use uma senha longa.
 
+## Banco permanente (Firebase)
+
+Na Vercel o SQLite é temporário. Para guardar os lançamentos, crie um banco Firestore
+(modo de produção) e uma conta de serviço com o papel **Cloud Datastore User**, e coloque o
+conteúdo do arquivo JSON da chave na variável `FIREBASE_CREDENTIALS` da Vercel.
+Nunca salve esse arquivo na pasta do projeto. Sem a variável, o app usa SQLite.
+
 ## Limitações conhecidas (honestas)
 
 - **Login Google não implementado**: o botão tem a identidade visual e uma página

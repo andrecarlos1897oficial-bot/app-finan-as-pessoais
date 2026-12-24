@@ -25,6 +25,7 @@ from flask import (
 )
 
 import db as banco
+import db_firebase
 from cotacoes import montar_carteira
 from categorias import (
     CATEGORIAS_DESPESA, CATEGORIAS_INVESTIMENTO, CATEGORIAS_ORCAMENTO,
@@ -73,6 +74,8 @@ app.config["SECRET_KEY"] = carregar_secret_key()
 app.config["DATABASE"] = os.environ.get(
     "FINANCAS_DB", os.path.join(PASTA_DADOS, "financas.sqlite")
 )
+# Banco permanente: ligado quando existe a chave do Firebase
+app.config["FIREBASE"] = os.environ.get("FIREBASE_CREDENTIALS", "")
 # Os testes desligam isto para não acessar a internet
 app.config["COTACOES"] = True
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -109,6 +112,9 @@ TAMANHO_MINIMO_DA_CHAVE = 32
 def problema_de_configuracao():
     """Devolve o motivo para o app não abrir, ou None se está tudo certo."""
     senha = app.config["SENHA"]
+    chave_do_banco = app.config["FIREBASE"]
+    if chave_do_banco and not db_firebase.ler_credenciais(chave_do_banco):
+        return "App bloqueado: FIREBASE_CREDENTIALS não é uma chave JSON válida."
     if not senha and app.config["NA_INTERNET"]:
         return "App bloqueado: crie a variável FINANCAS_SENHA no servidor."
     if senha and len(senha) < TAMANHO_MINIMO_DA_SENHA:
@@ -565,6 +571,7 @@ def seguranca():
         "seguranca.html", tela="perfil",
         tem_senha=bool(app.config["SENHA"]),
         chave_fixa=bool(os.environ.get("FINANCAS_SECRET_KEY")),
+        banco_permanente=bool(app.config["FIREBASE"]),
     )
 
 
